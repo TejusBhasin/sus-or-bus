@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { linkPlatformSession, finishProviderLink } from "@/lib/accountSession";
+import { linkPlatformSession, finishProviderLink, rememberReturnTo, recallReturnTo, cameFromProvider } from "@/lib/accountSession";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -73,11 +73,11 @@ export default function Register() {
     }
   };
 
-  // Providers come back to this page with ?linked=1 so the identity is linked
-  // to the Sus or Bus account before the user lands anywhere.
+  // Providers send the user back here; the identity is linked to the Sus or
+  // Bus account before they land anywhere.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("linked") !== "1") return;
-    finishProviderLink(safeReturnTo()).then((ok) => {
+    if (!cameFromProvider()) return;
+    finishProviderLink(recallReturnTo(safeReturnTo())).then((ok) => {
       if (!ok) {
         setError(
           "We could not finish that sign-in. Try again, or create an account with your email and password."
@@ -86,20 +86,16 @@ export default function Register() {
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const providerReturn = "/register?linked=1" +
-    (safeReturnTo() !== "/" ? "&returnTo=" + encodeURIComponent(safeReturnTo()) : "");
-
-  const handleGoogle = () => {
-    base44.auth.loginWithProvider("google", providerReturn);
+  // Bare return path (no query string) so the platform's own token appended on
+  // the way back can never be mangled. The destination is remembered instead.
+  const startProvider = (provider) => {
+    rememberReturnTo(safeReturnTo());
+    base44.auth.loginWithProvider(provider, "/register");
   };
 
-  const handleMicrosoft = () => {
-    base44.auth.loginWithProvider("microsoft", providerReturn);
-  };
-
-  const handleApple = () => {
-    base44.auth.loginWithProvider("apple", providerReturn);
-  };
+  const handleGoogle = () => startProvider("google");
+  const handleMicrosoft = () => startProvider("microsoft");
+  const handleApple = () => startProvider("apple");
 
   if (showOtp) {
     return (

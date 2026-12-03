@@ -5,7 +5,14 @@
     "chase", "bankofamerica", "wellsfargo", "facebook", "instagram",
     "coinbase", "binance", "metamask", "dhl", "fedex", "usps"
   ],
-  "freeTlds": ["tk", "ml", "ga", "cf", "gq"],
+  "freeTlds": [
+    "tk", "ml", "ga", "cf", "gq", "xyz", "lol", "buzz", "icu", "cyou", "monster",
+    "quest", "sbs", "top", "click", "cam", "rest", "country", "stream", "loan",
+    "work", "review", "download", "racing", "zip", "mov", "win", "bid", "vip",
+    "kim", "men", "date", "party", "trade", "science", "faith", "gdn", "wang",
+    "ren", "pw", "cc", "ws", "su", "bar", "cfd", "surf", "boats", "hair", "makeup",
+    "skin", "beauty", "autos", "motorcycles", "christmas", "degree", "courses"
+  ],
   "scamKeywords": [
     { "phrase": "urgent action required", "category": "urgency", "severity": "high" },
     { "phrase": "verify your account immediately", "category": "phishing", "severity": "high" },
@@ -21,4 +28,3 @@
     "login", "verify", "secure", "update", "account", "signin", "auth", "support"
   ]
 }
-

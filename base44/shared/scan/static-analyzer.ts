@@ -4,6 +4,7 @@
 import { classifyThirdParty } from "./trackers.ts";
 import { evaluateObservationRules } from "./engine.ts";
 import { phishing, findings, renderTemplate } from "./knowledge/index.ts";
+import { matchSusKeywords } from "./susKeywords.ts";
 
 const findingMap = new Map();
 for (const f of findings.findings) {
@@ -179,11 +180,16 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
   const hasScriptObfuscation = /(?:eval\s*\(\s*(?:unescape|atob|decodeURIComponent)\s*\(|document\.write\s*\(\s*unescape\s*\()/i.test(html);
 
   // Scam language match against knowledge base catalog
+  // Scam wording in the page text AND in the address itself — the address is
+  // scanned so a bait-named domain is caught even if the page is empty.
   const matchedScamPhrases = [];
   for (const item of phishing.scamKeywords) {
     if (text.includes(item.phrase)) {
       matchedScamPhrases.push(item.phrase);
     }
+  }
+  for (const phrase of matchSusKeywords(text, finalUrl)) {
+    if (!matchedScamPhrases.includes(phrase)) matchedScamPhrases.push(phrase);
   }
 
   // Domain structure & brand impersonation check

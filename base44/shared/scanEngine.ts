@@ -16,7 +16,11 @@
 // A finding's severity is about potential impact; the wording carries the
 // honesty ("no match does not prove safety", "could not be checked").
 
+import { matchSusKeywords, susKeywordSignal, formatSusMatches, SUS_KEYWORD_COUNT } from './scan/susKeywords.ts';
+
 const CATEGORY_LIST = ['privacy', 'security', 'trackers', 'content', 'code', 'email', 'reputation'];
+
+export const SUS_KEYWORDS_LOADED = SUS_KEYWORD_COUNT;
 
 // ---------------------------------------------------------------------------
 // Built-in lists (documented, maintainable, no external calls)
@@ -68,7 +72,13 @@ const BRANDS = [
 ];
 
 // Cheap or abuse-prone top-level domains. Context signal only.
-const RISKY_TLDS = ['zip', 'mov', 'tk', 'ml', 'ga', 'cf', 'gq', 'top', 'click', 'cam', 'rest', 'country', 'stream', 'loan', 'work', 'review', 'download', 'racing'];
+const RISKY_TLDS = [
+  'zip', 'mov', 'tk', 'ml', 'ga', 'cf', 'gq', 'top', 'click', 'cam', 'rest',
+  'country', 'stream', 'loan', 'work', 'review', 'download', 'racing', 'xyz',
+  'lol', 'buzz', 'icu', 'cyou', 'monster', 'quest', 'sbs', 'win', 'bid', 'vip',
+  'kim', 'men', 'date', 'party', 'trade', 'science', 'faith', 'gdn', 'wang',
+  'ren', 'pw', 'cc', 'ws', 'su', 'bar', 'cfd', 'surf', 'boats', 'christmas', 'degree'
+];
 
 // Technology fingerprints in the HTML.
 const TECH_SIGNATURES = [
@@ -118,9 +128,25 @@ function bytesOf(text) {
 // ---------------------------------------------------------------------------
 // Domain / address analysis
 
-export function analyzeDomain(host, isHttps) {
+export function analyzeDomain(host, isHttps, fullUrl = '') {
   const findings = [];
   const tld = host.split('.').pop() || '';
+
+  // Scam wording inside the address itself (host, path, query). This is what
+  // catches an address like free-iphone-15-giftcard-lol.xyz/claim-login even
+  // when the page never loads.
+  const urlMatches = matchSusKeywords(fullUrl || host);
+  const urlSignal = susKeywordSignal(urlMatches);
+  if (urlSignal !== 'none') {
+    const strong = urlSignal === 'strong';
+    pushFinding(findings, {
+      title: 'The address itself uses scam wording',
+      severity: strong ? 'bad' : 'warning',
+      category: 'reputation',
+      description: `The address contains known scam wording (${formatSusMatches(urlMatches)}). Scam addresses are usually named after the bait they promise, so wording like this in the address is a direct warning sign that does not depend on the page loading.`,
+      simpleDescription: `The address itself is built out of scam words (${formatSusMatches(urlMatches, 3)}). Real businesses do not name themselves like this.`
+    });
+  }
 
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
     pushFinding(findings, {
@@ -816,6 +842,22 @@ function emailHeaderFindings(content, list) {
 export function analyzeTextContent(content, kind) {
   const findings = [];
   let matchedAny = false;
+
+  // Full sus keyword catalog (10,000+ phrases), matched on the token stream.
+  const susMatches = matchSusKeywords(content);
+  const susSignal = susKeywordSignal(susMatches);
+  if (susSignal !== 'none') {
+    matchedAny = true;
+    const strong = susSignal === 'strong';
+    pushFinding(findings, {
+      title: strong ? 'Known scam wording detected' : 'Possible scam wording detected',
+      severity: strong ? 'bad' : 'warning',
+      category: 'content',
+      description: `The text matches phrases from the scam wording catalog (${formatSusMatches(susMatches)}). These phrases are the standard vocabulary of phishing, prize, delivery, and refund fraud.`,
+      simpleDescription: `The message uses wording scammers use (${formatSusMatches(susMatches, 3)}). Treat it with suspicion.`
+    });
+  }
+
   for (const p of TEXT_PATTERNS) {
     if (p.re.test(content)) {
       matchedAny = true;

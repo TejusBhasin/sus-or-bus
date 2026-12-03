@@ -334,7 +334,7 @@ export default async function(req) {
         });
       }
 
-      findings.push(...analyzeDomain(norm.host, isHttps));
+      findings.push(...analyzeDomain(norm.host, isHttps, url));
 
       if (pageHtml) {
         sourceCode = pageHtml.slice(0, 20000);
