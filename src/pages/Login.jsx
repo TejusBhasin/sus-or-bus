@@ -1,6 +1,8 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { loginAccount } from "@/functions/loginAccount";
+import { saveAccount, linkPlatformSession, finishProviderLink } from "@/lib/accountSession";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,12 +22,47 @@ export default function Login() {
   // with returnTo so the grant flow can resume). Same-origin paths only.
   const returnTo = safeReturnTo();
 
+  // Coming back from Google / Microsoft / Apple: the platform session is now
+  // live, so link it to the matching Sus or Bus account and open it.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("linked") !== "1") return;
+    finishProviderLink(returnTo).then((ok) => {
+      if (!ok) {
+        setError(
+          "We could not finish that sign-in. Try again, or sign in with your email and password."
+        );
+      }
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
+      // Sign in with the Sus or Bus account first — that is the account this
+      // site and the browser extension use.
+      let handled = false;
+      try {
+        const res = await loginAccount({ email, password, source: "web" });
+        const data = res.data || {};
+        if (data.token) {
+          saveAccount(data);
+          window.location.href = returnTo !== "/" ? returnTo : "/account";
+          handled = true;
+        } else if (data.error) {
+          throw new Error(data.error);
+        }
+      } catch (err) {
+        const message = err?.response?.data?.error || err.message || "";
+        // No Sus or Bus account with this email: fall through to the owner
+        // (platform) account so the admin page stays reachable.
+        if (!/no account/i.test(message)) throw new Error(message);
+      }
+      if (handled) return;
+
       await base44.auth.loginViaEmailPassword(email, password);
+      await linkPlatformSession();
       window.location.href = returnTo;
     } catch (err) {
       setError(err.message || "Invalid email or password");
@@ -34,16 +71,21 @@ export default function Login() {
     }
   };
 
+  // Providers come back to this page with ?linked=1 so the identity is linked
+  // to the account before the user lands anywhere.
+  const providerReturn = "/login?linked=1" +
+    (returnTo !== "/" ? "&returnTo=" + encodeURIComponent(returnTo) : "");
+
   const handleGoogle = () => {
-    base44.auth.loginWithProvider("google", returnTo);
+    base44.auth.loginWithProvider("google", providerReturn);
   };
 
   const handleMicrosoft = () => {
-    base44.auth.loginWithProvider("microsoft", returnTo);
+    base44.auth.loginWithProvider("microsoft", providerReturn);
   };
 
   const handleApple = () => {
-    base44.auth.loginWithProvider("apple", returnTo);
+    base44.auth.loginWithProvider("apple", providerReturn);
   };
 
   return (

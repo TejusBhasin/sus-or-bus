@@ -134,9 +134,11 @@ export default function Account() {
             // Hand the session to the Sus or Bus content script on this page,
             // so the browser extension signs in too.
             window.postMessage({ source: 'sb-site', type: 'sb:account', token: d.token, email: d.email }, window.location.origin);
+          } else {
+            setError(d.error || 'Could not finish signing in — please try again.');
           }
         })
-        .catch(() => {})
+        .catch(() => setError('Could not finish signing in — please try again.'))
         .finally(() => setProviderBusy(false));
       return;
     }
@@ -177,9 +179,11 @@ export default function Account() {
             setHasPassword(d.hasPassword !== false);
             setSession(linked);
             setRecoveryCodeValue(d.recoveryCode || '');
+          } else {
+            setError(d.error || 'Could not finish signing in — please try again.');
           }
         } catch {
-          // linking failed — the email/password form stays available
+          setError('Could not finish signing in — please try again.');
         }
         if (!cancelled) setProviderBusy(false);
       })

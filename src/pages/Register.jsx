@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { linkPlatformSession, finishProviderLink } from "@/lib/accountSession";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,7 +48,11 @@ export default function Register() {
       if (result?.access_token) {
         base44.auth.setToken(result.access_token);
       }
-      window.location.href = safeReturnTo();
+      // Link the new platform identity to its Sus or Bus account so the site
+      // and the extension are signed in straight after sign-up.
+      await linkPlatformSession();
+      const returnTo = safeReturnTo();
+      window.location.href = returnTo !== "/" ? returnTo : "/account";
     } catch (err) {
       setError(err.message || "Invalid verification code");
     } finally {
@@ -68,16 +73,32 @@ export default function Register() {
     }
   };
 
+  // Providers come back to this page with ?linked=1 so the identity is linked
+  // to the Sus or Bus account before the user lands anywhere.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("linked") !== "1") return;
+    finishProviderLink(safeReturnTo()).then((ok) => {
+      if (!ok) {
+        setError(
+          "We could not finish that sign-in. Try again, or create an account with your email and password."
+        );
+      }
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const providerReturn = "/register?linked=1" +
+    (safeReturnTo() !== "/" ? "&returnTo=" + encodeURIComponent(safeReturnTo()) : "");
+
   const handleGoogle = () => {
-    base44.auth.loginWithProvider("google", safeReturnTo());
+    base44.auth.loginWithProvider("google", providerReturn);
   };
 
   const handleMicrosoft = () => {
-    base44.auth.loginWithProvider("microsoft", safeReturnTo());
+    base44.auth.loginWithProvider("microsoft", providerReturn);
   };
 
   const handleApple = () => {
-    base44.auth.loginWithProvider("apple", safeReturnTo());
+    base44.auth.loginWithProvider("apple", providerReturn);
   };
 
   if (showOtp) {
