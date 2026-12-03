@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import TopNav from '@/components/susbus/TopNav';
 import Footer from '@/components/susbus/Footer';
 import ExtensionConfigForm from '@/components/susbus/ExtensionConfigForm';
+import AdminPasswordGate from '@/components/susbus/AdminPasswordGate';
 import { base44 } from '@/api/base44Client';
 import { Loader2, ShieldCheck } from 'lucide-react';
 
@@ -10,6 +11,13 @@ import { Loader2, ShieldCheck } from 'lucide-react';
 // published extension fetches — no store republish needed for it).
 export default function Admin() {
   const [state, setState] = useState('loading'); // loading | ready | denied
+  const [unlocked, setUnlocked] = useState(() => {
+    try {
+      return sessionStorage.getItem('sb_admin_unlocked') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     base44.auth
@@ -27,12 +35,13 @@ export default function Admin() {
       <TopNav />
 
       <div className="relative max-w-2xl mx-auto px-5 py-8 flex-1 w-full">
-        {state === 'loading' && (
+        {!unlocked && <AdminPasswordGate onUnlock={() => setUnlocked(true)} />}
+        {unlocked && state === 'loading' && (
           <div className="flex justify-center py-16">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
         )}
-        {state === 'denied' && (
+        {unlocked && state === 'denied' && (
           <>
             <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-3">
               <ShieldCheck className="w-4 h-4" />
@@ -48,7 +57,7 @@ export default function Admin() {
             </p>
           </>
         )}
-        {state === 'ready' && <ExtensionConfigForm />}
+        {unlocked && state === 'ready' && <ExtensionConfigForm />}
       </div>
 
       <div className="relative max-w-2xl mx-auto px-5 w-full pb-safe">
