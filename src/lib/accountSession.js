@@ -1,4 +1,13 @@
+import { getAccessToken } from '@base44/sdk';
+import { appParams } from '@/lib/app-params';
 import { platformSignIn } from '@/functions/platformSignIn';
+
+// The provider session token as it was when the page loaded — before the page
+// tidies the URL — falling back to the SDK's current token. Sent to the server
+// so the sign-in can never depend on how a request header was forwarded.
+export function currentPlatformToken() {
+  return appParams.token || getAccessToken() || '';
+}
 
 // The site's own account session (the same one the browser extension uses).
 export const ACCOUNT_KEY = 'sb_account';
@@ -25,7 +34,7 @@ export function saveAccount(data, via) {
 // account. Returns the saved session, or null when it could not be linked.
 export async function linkPlatformSession() {
   try {
-    const res = await platformSignIn();
+    const res = await platformSignIn({ platformToken: currentPlatformToken() });
     const data = res.data || {};
     if (data.token) return saveAccount(data, 'provider');
   } catch {

@@ -1,20 +1,40 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { makeToken, hashPassword, issueRecoveryCode, findAccountByIdentity, sanitizeList } from '../../shared/accountAuth.ts';
 
+// Reads the platform user behind a request. A signed-out or rejected session
+// returns null instead of throwing, and the browser can hand over the session
+// token it holds as a fallback — that token is still verified by the platform,
+// so the identity never comes from a client-supplied email.
+async function resolveUser(req, fallbackToken) {
+  const read = (client) =>
+    client.auth.me().catch((e) => (e.status === 401 || e.status === 403 ? null : Promise.reject(e)));
+
+  const direct = await read(createClientFromRequest(req));
+  if (direct && direct.email) return direct;
+  if (typeof fallbackToken !== 'string' || fallbackToken.length < 10) return null;
+
+  try {
+    const headers = new Headers(req.headers);
+    headers.set('authorization', `Bearer ${fallbackToken}`);
+    return await read(createClientFromRequest(new Request(req.url, { method: 'GET', headers })));
+  } catch {
+    return null;
+  }
+}
+
 // Signs the caller into their Sus or Bus account using their platform
 // provider session (Google / Microsoft / Apple). The account matches on the
 // caller's email — as the account's primary address OR as any provider
 // identity previously connected to it — so every linked provider reaches the
-// same account. The identity always comes from the platform session, never
-// from a client-supplied email.
+// same account.
 export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const body = await req.json().catch(() => ({}));
+    const user = await resolveUser(req, body.platformToken);
     if (!user || !user.email) {
       return Response.json({ error: 'Sign in with Google, Microsoft, or Apple first' }, { status: 401 });
     }
-    const body = await req.json().catch(() => ({}));
     const provider = ['google', 'microsoft', 'apple'].includes(body.provider) ? String(body.provider) : 'provider';
 
     const email = String(user.email).trim().toLowerCase();

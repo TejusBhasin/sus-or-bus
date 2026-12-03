@@ -12,6 +12,7 @@ import { recoveryCode as recoveryCodeFn } from '@/functions/recoveryCode';
 import { platformSignIn } from '@/functions/platformSignIn';
 import { linkProvider } from '@/functions/linkProvider';
 import { base44 } from '@/api/base44Client';
+import { currentPlatformToken } from '@/lib/accountSession';
 import GoogleIcon from '@/components/GoogleIcon';
 import { MicrosoftIcon, AppleIcon } from '@/components/ProviderIcons';
 import AccountListEditor from '@/components/susbus/AccountListEditor';
@@ -119,7 +120,7 @@ export default function Account() {
     }
     if (extDone) {
       setProviderBusy(true);
-      platformSignIn()
+      platformSignIn({ platformToken: currentPlatformToken() })
         .then((res) => {
           const d = res.data || {};
           if (!d.error && d.token) {
@@ -138,7 +139,7 @@ export default function Account() {
             setError(d.error || 'Could not finish signing in — please try again.');
           }
         })
-        .catch(() => setError('Could not finish signing in — please try again.'))
+        .catch((err) => setError(err?.response?.data?.error || 'Could not finish signing in — please try again.'))
         .finally(() => setProviderBusy(false));
       return;
     }
@@ -169,7 +170,7 @@ export default function Account() {
         if (cancelled || !user?.email) return;
         setProviderBusy(true);
         try {
-          const res = await platformSignIn();
+          const res = await platformSignIn({ platformToken: currentPlatformToken() });
           const d = res.data || {};
           if (!d.error && d.token) {
             const linked = { token: d.token, email: d.email, mustSetPassword: !!d.mustSetPassword, via: 'provider' };
@@ -182,8 +183,8 @@ export default function Account() {
           } else {
             setError(d.error || 'Could not finish signing in — please try again.');
           }
-        } catch {
-          setError('Could not finish signing in — please try again.');
+        } catch (err) {
+          setError(err?.response?.data?.error || 'Could not finish signing in — please try again.');
         }
         if (!cancelled) setProviderBusy(false);
       })
