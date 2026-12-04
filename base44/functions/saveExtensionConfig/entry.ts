@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { readConfigRecord } from '../../shared/extensionConfigStore.ts';
 
 // Owner-only editor for the live extension configuration. Publishes the
 // values the extension fetches via extensionConfig — no store republish
@@ -31,9 +32,9 @@ export default async function(req) {
       announcement: String(body.announcement || '').trim().slice(0, 500)
     };
 
-    const page = await base44.asServiceRole.entities.ExtensionConfig.list({ sort: '-created_date', limit: 1 });
-    if (page.items && page.items[0]) {
-      await base44.asServiceRole.entities.ExtensionConfig.update(page.items[0].id, config);
+    const existing = await readConfigRecord(base44);
+    if (existing) {
+      await base44.asServiceRole.entities.ExtensionConfig.update(existing.id, config);
     } else {
       await base44.asServiceRole.entities.ExtensionConfig.create(config);
     }

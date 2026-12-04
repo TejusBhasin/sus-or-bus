@@ -1,4 +1,5 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { readConfigRecord } from '../../shared/extensionConfigStore.ts';
 
 // Public, read-only live configuration for the published browser extension.
 // The extension fetches this and merges it over its baked-in defaults. It is
@@ -11,8 +12,7 @@ export default async function(req) {
     const base44 = createClientFromRequest(req);
     // Deliberately public read of non-sensitive settings; the entity itself
     // stays admin-only so it can only be changed through saveExtensionConfig.
-    const page = await base44.asServiceRole.entities.ExtensionConfig.list({ sort: '-created_date', limit: 1 });
-    const record = page.items && page.items[0];
+    const record = await readConfigRecord(base44);
     return Response.json({
       config: record
         ? {
