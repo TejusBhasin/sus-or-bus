@@ -36,7 +36,9 @@ export function cameFromProvider() {
 // tidies the URL — falling back to the SDK's current token. Sent to the server
 // so the sign-in can never depend on how a request header was forwarded.
 export function currentPlatformToken() {
-  return appParams.token || getAccessToken() || '';
+  // The live token first: after a provider round-trip the SDK may have stored
+  // it after this module was first read.
+  return getAccessToken() || appParams.token || '';
 }
 
 // The site's own account session (the same one the browser extension uses).
@@ -62,15 +64,37 @@ export function saveAccount(data, via) {
 // email login), link it to the matching Sus or Bus account so the site and
 // the extension are signed in with it. A new provider identity creates the
 // account. Returns the saved session, or null when it could not be linked.
+// Asks the server for the Sus or Bus account behind the current platform
+// session: the same email always leads to the same account, and an email with
+// no account yet gets one. The SDK is allowed to settle the provider token
+// that arrived with this page load first. Returns the full payload, or null.
+export async function platformAccount() {
+  await base44.auth.me().catch(() => null);
+  const res = await platformSignIn({ platformToken: currentPlatformToken() });
+  const data = res.data || {};
+  return data.token ? data : null;
+}
+
+// Single flight: two pages linking at once would rotate the session token
+// twice and the slower answer would leave a stale token behind.
+let linkInFlight = null;
+
 export async function linkPlatformSession() {
+  if (linkInFlight) return linkInFlight;
+  linkInFlight = (async () => {
+    try {
+      const data = await platformAccount();
+      if (data) return saveAccount(data, 'provider');
+    } catch {
+      /* no account yet — the account page can create one */
+    }
+    return null;
+  })();
   try {
-    const res = await platformSignIn({ platformToken: currentPlatformToken() });
-    const data = res.data || {};
-    if (data.token) return saveAccount(data, 'provider');
-  } catch {
-    /* no account yet — the account page can create one */
+    return await linkInFlight;
+  } finally {
+    linkInFlight = null;
   }
-  return null;
 }
 
 // Finishes a provider round-trip. The account link is what makes the site and

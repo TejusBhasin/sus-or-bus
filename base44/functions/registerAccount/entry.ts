@@ -12,6 +12,27 @@ export default async function(req) {
     if (password.length < 8) return Response.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
 
     const existing = await findAccountByEmail(base44, email);
+
+    // An account first created by a social sign-in has no password yet.
+    // Choosing a password here gives that same account email + password
+    // sign-in, so one email always means one account.
+    if (existing && existing.has_password === false) {
+      const salt = makeSalt();
+      const token = makeToken();
+      await base44.asServiceRole.entities.ExtensionAccount.update(existing.id, {
+        password_salt: salt,
+        password_hash: await hashPassword(password, salt),
+        token,
+        has_password: true
+      });
+      return Response.json({
+        token,
+        email,
+        whitelist: existing.whitelist || [],
+        blacklist: existing.blacklist || []
+      });
+    }
+
     if (existing) return Response.json({ error: 'An account with this email already exists — sign in instead' }, { status: 409 });
 
     const salt = makeSalt();
@@ -22,7 +43,8 @@ export default async function(req) {
       password_hash: await hashPassword(password, salt),
       token,
       whitelist: [],
-      blacklist: []
+      blacklist: [],
+      has_password: true
     });
 
     // Every account also gets a single-use recovery code (stored unencrypted

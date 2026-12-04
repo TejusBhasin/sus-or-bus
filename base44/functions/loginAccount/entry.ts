@@ -17,6 +17,18 @@ export default async function(req) {
     // "salt-hash" key instead of a password. On an exact match the sign-in
     // succeeds, but the client is told to collect a new password.
     const keyLogin = /^[0-9a-f]{32}-[0-9a-f]{64}$/i.test(password);
+
+    // An account created by a social sign-in has no password of its own yet.
+    if (!keyLogin && account.has_password === false) {
+      return Response.json(
+        {
+          error:
+            'This account signs in with Google, Microsoft, or Apple. Use that button, or set a password from your account page.'
+        },
+        { status: 401 }
+      );
+    }
+
     let mustSetPassword = false;
     if (keyLogin) {
       if (password.toLowerCase() !== `${account.password_salt}-${account.password_hash}`) {

@@ -41,10 +41,21 @@ export default async function(req) {
     const existing = await findAccountByIdentity(base44, email);
 
     if (existing) {
-      // Existing account (created here, in the extension, or via another
-      // provider): link this sign-in to it by rotating the session token.
+      // Existing account (created here, in the extension, by email + password,
+      // or via another provider): the sign-in email IS the account, so this
+      // session is linked to it by rotating the token and recording the
+      // provider identity that just signed in.
       const token = makeToken();
-      await base44.asServiceRole.entities.ExtensionAccount.update(existing.id, { token });
+      const identities = (existing.linked_identities || []).filter(
+        (i) => !(i && String(i.email || '').toLowerCase() === email && i.provider === provider)
+      );
+      identities.push({ provider, email });
+      const linkedEmails = [...new Set([...(existing.linked_emails || []), email])];
+      await base44.asServiceRole.entities.ExtensionAccount.update(existing.id, {
+        token,
+        linked_identities: identities,
+        linked_emails: linkedEmails
+      });
       return Response.json({
         token,
         email: existing.email,
@@ -52,7 +63,7 @@ export default async function(req) {
         blacklist: sanitizeList(existing.blacklist, []),
         mustSetPassword: existing.has_password === false,
         hasPassword: existing.has_password !== false,
-        identities: existing.linked_identities || []
+        identities
       });
     }
 
@@ -70,7 +81,8 @@ export default async function(req) {
       whitelist: [],
       blacklist: [],
       has_password: false,
-      linked_identities: [{ provider, email }]
+      linked_identities: [{ provider, email }],
+      linked_emails: [email]
     });
 
     const recoveryCode = await issueRecoveryCode(base44, email);

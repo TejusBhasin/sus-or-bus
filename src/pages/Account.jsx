@@ -9,10 +9,9 @@ import { registerAccount } from '@/functions/registerAccount';
 import { loginAccount } from '@/functions/loginAccount';
 import { accountLists } from '@/functions/accountLists';
 import { recoveryCode as recoveryCodeFn } from '@/functions/recoveryCode';
-import { platformSignIn } from '@/functions/platformSignIn';
 import { linkProvider } from '@/functions/linkProvider';
 import { base44 } from '@/api/base44Client';
-import { currentPlatformToken } from '@/lib/accountSession';
+import { platformAccount } from '@/lib/accountSession';
 import GoogleIcon from '@/components/GoogleIcon';
 import { MicrosoftIcon, AppleIcon } from '@/components/ProviderIcons';
 import AccountListEditor from '@/components/susbus/AccountListEditor';
@@ -120,10 +119,9 @@ export default function Account() {
     }
     if (extDone) {
       setProviderBusy(true);
-      platformSignIn({ platformToken: currentPlatformToken() })
-        .then((res) => {
-          const d = res.data || {};
-          if (!d.error && d.token) {
+      platformAccount()
+        .then((d) => {
+          if (d) {
             const linked = { token: d.token, email: d.email, mustSetPassword: !!d.mustSetPassword, via: 'provider' };
             localStorage.setItem(STORAGE_KEY, JSON.stringify(linked));
             setLists({ whitelist: d.whitelist || [], blacklist: d.blacklist || [] });
@@ -136,7 +134,7 @@ export default function Account() {
             // so the browser extension signs in too.
             window.postMessage({ source: 'sb-site', type: 'sb:account', token: d.token, email: d.email }, window.location.origin);
           } else {
-            setError(d.error || 'Could not finish signing in — please try again.');
+            setError('Could not finish signing in — please try again.');
           }
         })
         .catch((err) => setError(err?.response?.data?.error || 'Could not finish signing in — please try again.'))
@@ -170,9 +168,8 @@ export default function Account() {
         if (cancelled || !user?.email) return;
         setProviderBusy(true);
         try {
-          const res = await platformSignIn({ platformToken: currentPlatformToken() });
-          const d = res.data || {};
-          if (!d.error && d.token) {
+          const d = await platformAccount();
+          if (d) {
             const linked = { token: d.token, email: d.email, mustSetPassword: !!d.mustSetPassword, via: 'provider' };
             localStorage.setItem(STORAGE_KEY, JSON.stringify(linked));
             setLists({ whitelist: d.whitelist || [], blacklist: d.blacklist || [] });
@@ -181,7 +178,7 @@ export default function Account() {
             setSession(linked);
             setRecoveryCodeValue(d.recoveryCode || '');
           } else {
-            setError(d.error || 'Could not finish signing in — please try again.');
+            setError('Could not finish signing in — please try again.');
           }
         } catch (err) {
           setError(err?.response?.data?.error || 'Could not finish signing in — please try again.');

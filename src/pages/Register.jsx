@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { linkPlatformSession, finishProviderLink, rememberReturnTo, recallReturnTo, cameFromProvider } from "@/lib/accountSession";
+import { registerAccount } from "@/functions/registerAccount";
+import { linkPlatformSession, finishProviderLink, saveAccount, rememberReturnTo, recallReturnTo, cameFromProvider } from "@/lib/accountSession";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,9 +49,20 @@ export default function Register() {
       if (result?.access_token) {
         base44.auth.setToken(result.access_token);
       }
-      // Link the new platform identity to its Sus or Bus account so the site
-      // and the extension are signed in straight after sign-up.
-      await linkPlatformSession();
+      // The verified email and the chosen password become the Sus or Bus
+      // account itself: the password is hashed and stored on the account, so
+      // signing in later with email and password reaches the same one.
+      let signedIn = false;
+      try {
+        const res = await registerAccount({ email, password, source: "web" });
+        if (res.data?.token) {
+          saveAccount(res.data, "password");
+          signedIn = true;
+        }
+      } catch {
+        /* the account may already exist — link the identity instead */
+      }
+      if (!signedIn) await linkPlatformSession();
       const returnTo = safeReturnTo();
       window.location.href = returnTo !== "/" ? returnTo : "/account";
     } catch (err) {
