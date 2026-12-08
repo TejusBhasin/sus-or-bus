@@ -20,7 +20,7 @@ function ConnectedBadge() {
   );
 }
 
-function MethodRow({ icon, label, connected, action }) {
+function MethodRow({ icon, label, connected, action, actionLabel = 'Connect' }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/60 px-3 py-2.5">
       <div className="flex items-center gap-2.5 text-sm font-medium">
@@ -31,7 +31,7 @@ function MethodRow({ icon, label, connected, action }) {
         <ConnectedBadge />
       ) : (
         <Button variant="outline" size="sm" onClick={action} className="h-8 rounded-md px-3 text-xs">
-          {action}
+          {actionLabel}
         </Button>
       )}
     </div>
@@ -58,6 +58,7 @@ export default function SignInMethods({ token, hasPassword, identities, busy, er
           label="Email & password"
           connected={hasPassword}
           action={() => setShowSetPassword(true)}
+          actionLabel="Set password"
         />
         {PROVIDERS.map(({ id, label, Icon }) => (
           <MethodRow

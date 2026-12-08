@@ -1,33 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import TopNav from '@/components/susbus/TopNav';
 import Footer from '@/components/susbus/Footer';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Loader2, UserPlus, LogIn, LogOut, Mail, ShieldCheck, KeyRound } from 'lucide-react';
-import { registerAccount } from '@/functions/registerAccount';
-import { loginAccount } from '@/functions/loginAccount';
-import { accountLists } from '@/functions/accountLists';
-import { recoveryCode as recoveryCodeFn } from '@/functions/recoveryCode';
-import { linkProvider } from '@/functions/linkProvider';
+import { Loader2, LogOut, Mail, ShieldCheck, LogIn, UserPlus } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { platformAccount } from '@/lib/accountSession';
-import GoogleIcon from '@/components/GoogleIcon';
-import { MicrosoftIcon, AppleIcon } from '@/components/ProviderIcons';
+import { linkProvider } from '@/functions/linkProvider';
+import { loadAccount, saveLists } from '@/lib/auth/api';
+import { clearSession, getSession, patchSession, stashRecoveryCode, takeRecoveryCode } from '@/lib/auth/session';
+import { cameFromProvider, linkPlatformAccount, startProvider } from '@/lib/auth/providers';
+import ProviderButtons from '@/components/auth/ProviderButtons';
 import AccountListEditor from '@/components/susbus/AccountListEditor';
 import SetPasswordPrompt from '@/components/susbus/SetPasswordPrompt';
 import RecoveryCodeNotice from '@/components/susbus/RecoveryCodeNotice';
 import SignInMethods from '@/components/susbus/SignInMethods';
-
-const STORAGE_KEY = 'sb_account';
-
-export function getSavedAccount() {
-  try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-  } catch {
-    return null;
-  }
-}
 
 export function normalizeOrigin(value) {
   let v = (value || '').trim();
@@ -42,228 +28,151 @@ export function normalizeOrigin(value) {
 }
 
 export default function Account() {
-  const [session, setSession] = useState(() => getSavedAccount());
-  const [mode, setMode] = useState('create');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [session, setSession] = useState(() => getSession());
   const [lists, setLists] = useState({ whitelist: [], blacklist: [] });
-  const [saving, setSaving] = useState(false);
-  const [recoveryCodeValue, setRecoveryCodeValue] = useState('');
-  const [code, setCode] = useState('');
-  const [providerBusy, setProviderBusy] = useState(false);
   const [identities, setIdentities] = useState([]);
   const [hasPassword, setHasPassword] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [recoveryCodeValue, setRecoveryCodeValue] = useState(() => takeRecoveryCode());
+  const [finishing, setFinishing] = useState(false);
+  const [error, setError] = useState('');
+  const [providerBusy, setProviderBusy] = useState('');
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState('');
   const [extSignedIn, setExtSignedIn] = useState(false);
 
+  const applyAccount = (account) => {
+    setLists({ whitelist: account.whitelist || [], blacklist: account.blacklist || [] });
+    setIdentities(account.identities || []);
+    setHasPassword(account.hasPassword !== false);
+    if (account.recoveryCode) {
+      stashRecoveryCode(account.recoveryCode);
+      setRecoveryCodeValue(account.recoveryCode);
+    }
+    setSession(getSession());
+  };
+
+  // The platform session (Google / Microsoft / Apple, or the owner's email
+  // sign-in) becomes the site's account. handToExtension also passes it to the
+  // browser extension through the content script on this page.
+  const finishProviderSignIn = async (handToExtension) => {
+    setError('');
+    setFinishing(true);
+    try {
+      const account = await linkPlatformAccount();
+      if (!account) {
+        setError('Could not finish signing in — please try again.');
+        return;
+      }
+      applyAccount(account);
+      if (handToExtension) {
+        setExtSignedIn(true);
+        window.postMessage(
+          { source: 'sb-site', type: 'sb:account', token: account.token, email: account.email },
+          window.location.origin
+        );
+      }
+    } catch {
+      setError('Could not finish signing in — please try again.');
+    } finally {
+      setFinishing(false);
+    }
+  };
+
+  // Connect another provider to the account signed in here.
+  const connectProvider = async (provider) => {
+    setLinkError('');
+    setLinkBusy(true);
+    try {
+      const res = await linkProvider({ token: session.token, provider });
+      const data = res?.data || {};
+      if (data.error) setLinkError(data.error);
+      else setIdentities(data.identities || []);
+    } catch {
+      setLinkError('Could not connect that provider — try again.');
+    }
+    setLinkBusy(false);
+  };
+
+  // The lists, sign-in methods and extension hand-off all start from the URL
+  // markers a provider or the extension returns with.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const provider = params.get('provider');
+    const viaExt = params.get('ext') === '1';
+    const extDone = params.get('extdone') === '1';
+    const returning = cameFromProvider();
+    const saved = getSession();
+    if (provider || viaExt || extDone) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+
+    if (extDone) return finishProviderSignIn(true);
+    if (provider && viaExt) return startProvider(provider, '/account?extdone=1');
+    if (provider && saved && returning) return connectProvider(provider);
+    if (provider && !saved) return startProvider(provider, '/account');
+    if (returning) return finishProviderSignIn(false);
+    if (saved) return undefined;
+
+    // Signed in with the platform but not linked to a site account yet.
+    base44.auth
+      .isAuthenticated()
+      .then((authed) => (authed ? base44.auth.me() : null))
+      .then((user) => {
+        if (user?.email) finishProviderSignIn(false);
+      })
+      .catch(() => {});
+    return undefined;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Signed in: refresh the lists and the connected sign-in methods.
+  useEffect(() => {
+    if (!session?.token) return;
+    loadAccount(session.token)
+      .then((data) => {
+        setLists({ whitelist: data.whitelist || [], blacklist: data.blacklist || [] });
+        setIdentities(data.identities || []);
+        setHasPassword(data.hasPassword !== false);
+      })
+      .catch((err) => {
+        // A token rotated by a sign-in somewhere else is no longer valid.
+        if (/sign in|expired/i.test(err.message || '')) signOut();
+      });
+  }, [session?.token]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const signOut = () => {
     const wasProvider = session?.via === 'provider';
-    localStorage.removeItem(STORAGE_KEY);
+    clearSession();
     setSession(null);
     setLists({ whitelist: [], blacklist: [] });
     setIdentities([]);
     setHasPassword(true);
     setLinkError('');
-    // Provider sessions outlive this page — end them too, or the account
-    // would silently sign itself back in on the next visit.
+    setRecoveryCodeValue('');
+    // A provider session outlives this page — end it too, or the account would
+    // silently sign itself back in on the next visit.
     if (wasProvider) base44.auth.logout(window.location.pathname).catch(() => {});
   };
 
-  const handleProvider = (provider) => {
-    base44.auth.loginWithProvider(provider, '/account');
-  };
-
-  // Signed in: start connecting another provider. The ?provider= marker tells
-  // the effect above that the return trip should link, not sign in.
-  const connectProvider = (provider) => {
-    setLinkError('');
-    base44.auth.loginWithProvider(provider, '/account?provider=' + provider);
-  };
-
-  useEffect(() => {
-    if (!session?.token) return;
-    accountLists({ token: session.token, source: 'web' })
-      .then((res) => {
-        if (res.data?.error) {
-          if (String(res.data.error).toLowerCase().includes('sign in')) signOut();
-          return;
-        }
-        setLists({ whitelist: res.data.whitelist || [], blacklist: res.data.blacklist || [] });
-        setIdentities(res.data.identities || []);
-        setHasPassword(res.data.hasPassword !== false);
-      })
-      .catch(() => {});
-  }, [session]); // eslint-disable-line
-
-  // Provider sign-in (Google / Microsoft / Apple). A ?provider=x&ext=1 link
-  // from the extension ALWAYS opens the provider's own sign-in page and
-  // returns to /account?extdone=1, where the platform session is linked to
-  // the account system (creating the account if it's new) and handed to the
-  // extension. A plain ?provider= link connects the provider to the account
-  // signed in here.
-  useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const provider = urlParams.get('provider');
-    const viaExt = urlParams.get('ext') === '1';
-    const extDone = urlParams.get('extdone') === '1';
-    if (provider || viaExt || extDone) window.history.replaceState({}, '', window.location.pathname);
-    const saved = getSavedAccount();
-    const isProvider = ['google', 'microsoft', 'apple'].includes(provider);
-    if (isProvider && viaExt) {
-      base44.auth.loginWithProvider(provider, '/account?extdone=1');
-      return;
-    }
-    if (extDone) {
-      setProviderBusy(true);
-      platformAccount()
-        .then((d) => {
-          if (d) {
-            const linked = { token: d.token, email: d.email, mustSetPassword: !!d.mustSetPassword, via: 'provider' };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(linked));
-            setLists({ whitelist: d.whitelist || [], blacklist: d.blacklist || [] });
-            setIdentities(d.identities || []);
-            setHasPassword(d.hasPassword !== false);
-            setSession(linked);
-            setRecoveryCodeValue(d.recoveryCode || '');
-            setExtSignedIn(true);
-            // Hand the session to the Sus or Bus content script on this page,
-            // so the browser extension signs in too.
-            window.postMessage({ source: 'sb-site', type: 'sb:account', token: d.token, email: d.email }, window.location.origin);
-          } else {
-            setError('Could not finish signing in — please try again.');
-          }
-        })
-        .catch((err) => setError(err?.response?.data?.error || 'Could not finish signing in — please try again.'))
-        .finally(() => setProviderBusy(false));
-      return;
-    }
-    if (isProvider && !saved) {
-      base44.auth.loginWithProvider(provider, '/account');
-      return;
-    }
-    if (isProvider && saved) {
-      // Back from connecting another provider to the signed-in account: the
-      // fresh platform session identifies the email to link to it.
-      setLinkBusy(true);
-      linkProvider({ token: saved.token, provider })
-        .then((res) => {
-          const d = res.data || {};
-          if (d.error) setLinkError(d.error);
-          else setIdentities(d.identities || []);
-        })
-        .catch(() => setLinkError('Could not connect that provider — try again.'))
-        .finally(() => setLinkBusy(false));
-      return;
-    }
-    if (saved) return;
-    let cancelled = false;
-    base44.auth
-      .isAuthenticated()
-      .then((authed) => (authed ? base44.auth.me() : null))
-      .then(async (user) => {
-        if (cancelled || !user?.email) return;
-        setProviderBusy(true);
-        try {
-          const d = await platformAccount();
-          if (d) {
-            const linked = { token: d.token, email: d.email, mustSetPassword: !!d.mustSetPassword, via: 'provider' };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(linked));
-            setLists({ whitelist: d.whitelist || [], blacklist: d.blacklist || [] });
-            setIdentities(d.identities || []);
-            setHasPassword(d.hasPassword !== false);
-            setSession(linked);
-            setRecoveryCodeValue(d.recoveryCode || '');
-          } else {
-            setError('Could not finish signing in — please try again.');
-          }
-        } catch (err) {
-          setError(err?.response?.data?.error || 'Could not finish signing in — please try again.');
-        }
-        if (!cancelled) setProviderBusy(false);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []); // eslint-disable-line
-
-  const handleAuth = async () => {
-    if (loading) return;
+  const pickProvider = async (provider) => {
     setError('');
-    if (mode === 'recover') {
-      if (password.length < 8) {
-        setError('New password must be at least 8 characters.');
-        return;
-      }
-      setLoading(true);
-      try {
-        const res = await recoveryCodeFn({ action: 'redeem', email, code, newPassword: password, source: 'web' });
-        if (res.data?.error) {
-          setError(res.data.error);
-        } else if (res.data?.token) {
-          const saved = { token: res.data.token, email: res.data.email, mustSetPassword: false };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-          setLists({ whitelist: res.data.whitelist || [], blacklist: res.data.blacklist || [] });
-          setSession(saved);
-          // A fresh code replaces the one just used — show it right away so
-          // the account always has a live recovery code saved.
-          setRecoveryCodeValue(res.data.recoveryCode || '');
-          setEmail('');
-          setPassword('');
-          setCode('');
-        } else {
-          setError('Something went wrong — please try again.');
-        }
-      } catch (e) {
-        setError(e?.response?.data?.error || 'Something went wrong — please try again.');
-      }
-      setLoading(false);
-      return;
-    }
-    if (mode === 'create' && password !== confirm) {
-      setError('Passwords do not match.');
-      return;
-    }
-    setLoading(true);
+    setProviderBusy(provider);
     try {
-      const res =
-        mode === 'create'
-          ? await registerAccount({ email, password, source: 'web' })
-          : await loginAccount({ email, password, source: 'web' });
-      if (res.data?.error) {
-        setError(res.data.error);
-      } else if (res.data?.token) {
-        const saved = { token: res.data.token, email: res.data.email, mustSetPassword: !!res.data.mustSetPassword };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-        setLists({ whitelist: res.data.whitelist || [], blacklist: res.data.blacklist || [] });
-        setSession(saved);
-        setRecoveryCodeValue(res.data.recoveryCode || '');
-        setEmail('');
-        setPassword('');
-        setConfirm('');
-      } else {
-        setError('Something went wrong — please try again.');
-      }
-    } catch (e) {
-      setError(e?.response?.data?.error || 'Something went wrong — please try again.');
+      await startProvider(provider, '/account');
+    } catch (err) {
+      setError(err.message || 'Could not open that sign-in.');
+      setProviderBusy('');
     }
-    setLoading(false);
   };
 
-  // Send explicit add/remove deltas instead of full lists, so saving from the
-  // website can never overwrite items the extension added elsewhere.
+  // Explicit add/remove deltas, so saving here never overwrites items the
+  // extension added elsewhere.
   const applyDelta = async (delta, optimistic) => {
     if (optimistic) setLists(optimistic);
     setSaving(true);
     try {
-      const res = await accountLists({ token: session.token, source: 'web', ...delta });
-      if (res.data && !res.data.error) {
-        setLists({ whitelist: res.data.whitelist || [], blacklist: res.data.blacklist || [] });
-      }
+      const data = await saveLists(session.token, delta);
+      setLists({ whitelist: data.whitelist || [], blacklist: data.blacklist || [] });
     } catch {
       // keep the optimistic update — the server stays authoritative for sync
     }
@@ -295,159 +204,53 @@ export default function Account() {
               <ShieldCheck className="w-4 h-4" />
               account
             </div>
-            <h1 className="text-3xl font-black tracking-tighter">
-              {mode === 'create' ? 'Create your account' : 'Sign in'}
-            </h1>
+            <h1 className="text-3xl font-black tracking-tighter">Sign in to sync</h1>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed max-w-md">
               Optional — checking sites never needs an account. An account syncs your safe-site and
               never-visit lists between the browser extension and this site.
             </p>
 
-            <div className="mt-8 rounded-2xl border border-border bg-card/60 backdrop-blur p-6 space-y-4 max-w-md">
-              <div className="flex gap-1 p-1 bg-background/60 rounded-lg border border-border w-fit">
-                {[
-                  { id: 'create', label: 'Create account', icon: UserPlus },
-                  { id: 'signin', label: 'Sign in', icon: LogIn },
-                  { id: 'recover', label: 'Recovery', icon: KeyRound }
-                ].map((tb) => {
-                  const Icon = tb.icon;
-                  return (
-                    <button
-                      key={tb.id}
-                      onClick={() => { setMode(tb.id); setError(''); }}
-                      className={`inline-flex min-h-10 items-center gap-1.5 px-3 rounded-md text-xs font-medium transition-colors ${
-                        mode === tb.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      {tb.label}
-                    </button>
-                  );
-                })}
+            {finishing ? (
+              <div className="mt-8 flex items-center gap-3 rounded-2xl border border-border bg-card/60 backdrop-blur p-6 max-w-md">
+                <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+                <span className="text-sm text-muted-foreground">Signing you in…</span>
               </div>
+            ) : (
+              <div className="mt-8 rounded-2xl border border-border bg-card/60 backdrop-blur p-6 max-w-md">
+                {error && <p className="mb-4 text-sm text-red-500 dark:text-red-400">{error}</p>}
 
-              <div>
-                <label className="text-xs font-mono text-muted-foreground">Email</label>
-                <Input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="mt-1 bg-background/60 border-border font-mono text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-mono text-muted-foreground">{mode === 'recover' ? 'New password' : 'Password'}</label>
-                <Input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleAuth()}
-                  placeholder="At least 8 characters"
-                  className="mt-1 bg-background/60 border-border font-mono text-sm"
-                />
-              </div>
-              {mode === 'signin' && (
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Forgot your password? Use the <span className="font-semibold text-foreground">Recovery</span> tab
-                  with your recovery code — it signs you back in and lets you set a new password. Lost the code too?
-                  Contact support for a new one.
-                </p>
-              )}
-              {mode === 'recover' && (
-                <>
-                  <div>
-                    <label className="text-xs font-mono text-muted-foreground">Recovery code</label>
-                    <Input
-                      type="text"
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && handleAuth()}
-                      placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
-                      className="mt-1 bg-background/60 border-border font-mono text-sm uppercase tracking-wider"
-                    />
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Enter the recovery code you saved when you created your account (or one support gave you), and
-                    choose a new password.
-                  </p>
-                </>
-              )}
-              {mode === 'create' && (
-                <div>
-                  <label className="text-xs font-mono text-muted-foreground">Confirm password</label>
-                  <Input
-                    type="password"
-                    value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAuth()}
-                    className="mt-1 bg-background/60 border-border font-mono text-sm"
-                  />
+                <ProviderButtons onPick={pickProvider} busy={providerBusy} />
+
+                <div className="flex items-center gap-3 my-6">
+                  <div className="h-px flex-1 bg-border" />
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">or</span>
+                  <div className="h-px flex-1 bg-border" />
                 </div>
-              )}
 
-              {error && <p className="text-sm text-red-500 dark:text-red-400">{error}</p>}
+                <div className="space-y-2.5">
+                  <Button asChild className="w-full h-12 font-semibold">
+                    <Link to="/login">
+                      <LogIn className="w-4 h-4 mr-2" />
+                      Sign in with email
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" className="w-full h-12 font-semibold bg-background/60 border-border text-foreground hover:bg-secondary">
+                    <Link to="/register">
+                      <UserPlus className="w-4 h-4 mr-2" />
+                      Create an account
+                    </Link>
+                  </Button>
+                </div>
 
-              <Button
-                onClick={handleAuth}
-                disabled={loading || !email.trim() || !password || (mode === 'recover' && !code.trim())}
-                className="w-full h-12 font-semibold"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    {mode === 'create' ? 'Creating…' : mode === 'recover' ? 'Recovering…' : 'Signing in…'}
-                  </>
-                ) : (
-                  <>
-                    {mode === 'create' ? <UserPlus className="w-4 h-4 mr-2" /> : mode === 'recover' ? <KeyRound className="w-4 h-4 mr-2" /> : <LogIn className="w-4 h-4 mr-2" />}
-                    {mode === 'create' ? 'Create account' : mode === 'recover' ? 'Recover account' : 'Sign in'}
-                  </>
-                )}
-              </Button>
-
-              <div className="flex items-center gap-3 pt-2">
-                <div className="h-px flex-1 bg-border" />
-                <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">or continue with</span>
-                <div className="h-px flex-1 bg-border" />
+                <p className="mt-4 text-xs text-muted-foreground leading-relaxed">
+                  Forgot your password?{" "}
+                  <Link to="/login?mode=recovery" className="text-primary font-medium hover:underline">
+                    Use a recovery code
+                  </Link>{" "}
+                  to sign back in and choose a new one.
+                </p>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => handleProvider('google')}
-                  disabled={providerBusy}
-                  aria-label="Continue with Google"
-                  className="h-11 bg-background/60 border-border text-foreground hover:bg-secondary"
-                >
-                  {providerBusy ? <Loader2 className="w-5 h-5 mx-auto animate-spin" /> : <GoogleIcon className="w-5 h-5 mx-auto" />}
-                  <span className="text-xs">Google</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => handleProvider('microsoft')}
-                  disabled={providerBusy}
-                  aria-label="Continue with Microsoft"
-                  className="h-11 bg-background/60 border-border text-foreground hover:bg-secondary"
-                >
-                  {providerBusy ? <Loader2 className="w-5 h-5 mx-auto animate-spin" /> : <MicrosoftIcon className="w-5 h-5 mx-auto" />}
-                  <span className="text-xs">Microsoft</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => handleProvider('apple')}
-                  disabled={providerBusy}
-                  aria-label="Continue with Apple"
-                  className="h-11 bg-background/60 border-border text-foreground hover:bg-secondary"
-                >
-                  {providerBusy ? <Loader2 className="w-5 h-5 mx-auto animate-spin" /> : <AppleIcon className="w-5 h-5 mx-auto" />}
-                  <span className="text-xs">Apple</span>
-                </Button>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                A secure provider window opens. New accounts then choose a password here, so the browser extension can
-                sign in with it too.
-              </p>
-            </div>
+            )}
           </>
         ) : (
           <>
@@ -488,9 +291,8 @@ export default function Account() {
               <SetPasswordPrompt
                 token={session.token}
                 onDone={() => {
-                  const saved = { ...session, mustSetPassword: false };
-                  localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-                  setSession(saved);
+                  patchSession({ mustSetPassword: false });
+                  setSession(getSession());
                 }}
               />
             )}
@@ -502,7 +304,7 @@ export default function Account() {
                   onClick={() => setRecoveryCodeValue('')}
                   className="mt-3 text-xs font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  I've saved it — dismiss
+                  I&apos;ve saved it — dismiss
                 </button>
               </div>
             )}
@@ -533,7 +335,12 @@ export default function Account() {
                 identities={identities}
                 busy={linkBusy}
                 error={linkError}
-                onConnect={connectProvider}
+                onConnect={(provider) => {
+                  setLinkError('');
+                  startProvider(provider, `/account?provider=${provider}`).catch(() =>
+                    setLinkError('Could not open that provider — try again.')
+                  );
+                }}
                 onPasswordSet={() => setHasPassword(true)}
               />
             </div>

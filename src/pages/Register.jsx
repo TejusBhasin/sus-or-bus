@@ -1,124 +1,176 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { UserPlus, Mail, Lock, Loader2, ArrowLeft } from "lucide-react";
 import { base44 } from "@/api/base44Client";
-import { registerAccount } from "@/functions/registerAccount";
-import { linkPlatformSession, finishProviderLink, saveAccount, rememberReturnTo, recallReturnTo, cameFromProvider } from "@/lib/accountSession";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserPlus, Mail, Lock, Loader2 } from "lucide-react";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import AuthLayout from "@/components/AuthLayout";
-import GoogleIcon from "@/components/GoogleIcon";
-import { MicrosoftIcon, AppleIcon } from "@/components/ProviderIcons";
-import { toast } from "@/components/ui/use-toast";
-import { safeReturnTo } from "@/lib/authReturnTo";
+import ProviderButtons from "@/components/auth/ProviderButtons";
+import MfaFlow from "@/components/MfaFlow";
+import { MfaScreen } from "@/components/MfaParts";
+import { createAccount, signIn } from "@/lib/auth/api";
+import { saveSession, stashRecoveryCode } from "@/lib/auth/session";
+import { cameFromProvider, linkPlatformAccount, startProvider } from "@/lib/auth/providers";
+import { recallReturnTo, safeReturnTo } from "@/lib/auth/returnTo";
 
 export default function Register() {
+  const returnTo = safeReturnTo();
+  const dest = returnTo !== "/" ? returnTo : "/account";
+  const [step, setStep] = useState("details");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [providerBusy, setProviderBusy] = useState("");
+  const [finishing, setFinishing] = useState(false);
+  const [mfa, setMfa] = useState(null);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError("");
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-    setLoading(true);
-    try {
-      await base44.auth.register({ email, password });
-      setShowOtp(true);
-    } catch (err) {
-      setError(err.message || "Registration failed");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerify = async () => {
-    setError("");
-    setLoading(true);
-    try {
-      const result = await base44.auth.verifyOtp({ email, otpCode });
-      if (result?.access_token) {
-        base44.auth.setToken(result.access_token);
-      }
-      // The verified email and the chosen password become the Sus or Bus
-      // account itself: the password is hashed and stored on the account, so
-      // signing in later with email and password reaches the same one.
-      let signedIn = false;
-      try {
-        const res = await registerAccount({ email, password, source: "web" });
-        if (res.data?.token) {
-          saveAccount(res.data, "password");
-          signedIn = true;
-        }
-      } catch {
-        /* the account may already exist — link the identity instead */
-      }
-      if (!signedIn) await linkPlatformSession();
-      const returnTo = safeReturnTo();
-      window.location.href = returnTo !== "/" ? returnTo : "/account";
-    } catch (err) {
-      setError(err.message || "Invalid verification code");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResend = async () => {
-    setError("");
-    try {
-      await base44.auth.resendOtp(email);
-      toast({
-        title: "Code sent",
-        description: "Check your email for the new code.",
-      });
-    } catch (err) {
-      setError(err.message || "Failed to resend code");
-    }
-  };
-
-  // Providers send the user back here; the identity is linked to the Sus or
-  // Bus account before they land anywhere.
+  // Back from a provider: open the account it belongs to, creating it if new.
   useEffect(() => {
     if (!cameFromProvider()) return;
-    finishProviderLink(recallReturnTo(safeReturnTo())).then((ok) => {
-      if (!ok) {
-        setError(
-          "We could not finish that sign-in. Try again, or create an account with your email and password."
-        );
+    setFinishing(true);
+    linkPlatformAccount().then((account) => {
+      if (account) {
+        window.location.href = recallReturnTo(dest);
+        return;
       }
+      setFinishing(false);
+      setError(
+        "We could not finish that sign-in. Try again, or create an account with your email and password."
+      );
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Bare return path (no query string) so the platform's own token appended on
-  // the way back can never be mangled. The destination is remembered instead.
-  const startProvider = (provider) => {
-    rememberReturnTo(safeReturnTo());
-    base44.auth.loginWithProvider(provider, "/register");
+  const pickProvider = async (provider) => {
+    setError("");
+    setProviderBusy(provider);
+    try {
+      await startProvider(provider, "/register");
+    } catch (err) {
+      setError(err.message || "Could not open that sign-in.");
+      setProviderBusy("");
+    }
   };
 
-  const handleGoogle = () => startProvider("google");
-  const handleMicrosoft = () => startProvider("microsoft");
-  const handleApple = () => startProvider("apple");
+  const startSignUp = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    setError("");
+    if (password !== confirmPassword) {
+      setError("Those passwords do not match.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Choose a password of at least 8 characters.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await base44.auth.register({ email, password });
+      setStep("code");
+    } catch (err) {
+      setError(err.message || "Could not create the account.");
+    }
+    setBusy(false);
+  };
 
-  if (showOtp) {
+  const verifyCode = async () => {
+    if (busy || otpCode.length < 6) return;
+    setError("");
+    setBusy(true);
+    try {
+      const result = await base44.auth.verifyOtp({ email, otpCode });
+      if (result?.mfa_required) {
+        setMfa(result);
+        setBusy(false);
+        return;
+      }
+      if (result?.access_token) base44.auth.setToken(result.access_token);
+
+      // The verified email and password become the Sus or Bus account itself,
+      // so the site and the browser extension share one account.
+      let account = null;
+      try {
+        account = await createAccount(email, password);
+      } catch {
+        account = await signIn(email, password).catch(() => null);
+      }
+      if (account?.token) {
+        saveSession(account, "password");
+        stashRecoveryCode(account.recoveryCode);
+      } else {
+        await linkPlatformAccount();
+      }
+      window.location.href = dest;
+    } catch (err) {
+      setError(err.message || "That code did not work.");
+      setBusy(false);
+    }
+  };
+
+  const resendCode = async () => {
+    setError("");
+    setNotice("");
+    try {
+      await base44.auth.resendOtp(email);
+      setNotice("A new code is on its way.");
+    } catch (err) {
+      setError(err.message || "Could not send a new code.");
+    }
+  };
+
+  if (mfa) {
+    return (
+      <MfaScreen>
+        <MfaFlow challenge={mfa} returnTo={dest} />
+      </MfaScreen>
+    );
+  }
+
+  if (finishing) {
+    return (
+      <AuthLayout icon={UserPlus} title="Creating your account" subtitle="One moment">
+        <div className="flex justify-center py-6">
+          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  if (step === "code") {
     return (
       <AuthLayout
         icon={Mail}
         title="Verify your email"
-        subtitle={`We sent a code to ${email}`}
+        subtitle={`We sent a 6-digit code to ${email}`}
+        footer={
+          <button
+            type="button"
+            onClick={() => {
+              setStep("details");
+              setOtpCode("");
+              setError("");
+            }}
+            className="inline-flex items-center gap-1.5 text-primary font-medium hover:underline"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Use a different email
+          </button>
+        }
       >
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+          <div role="alert" className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
             {error}
+          </div>
+        )}
+        {notice && (
+          <div className="mb-4 p-3 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-sm">
+            {notice}
           </div>
         )}
         <div className="flex justify-center mb-6">
@@ -141,21 +193,29 @@ export default function Register() {
         </div>
         <Button
           className="w-full h-12 font-medium"
-          onClick={handleVerify}
-          disabled={loading || otpCode.length < 6}
+          onClick={verifyCode}
+          disabled={busy || otpCode.length < 6}
         >
-          {loading ? (
+          {busy ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               Verifying...
             </>
           ) : (
-            "Verify"
+            "Verify and continue"
           )}
         </Button>
         <p className="text-center text-sm text-muted-foreground mt-4">
-          Didn't receive the code?{" "}
-          <button onClick={handleResend} className="text-primary font-medium hover:underline">
+          Didn&apos;t receive it?{" "}
+          <button
+            type="button"
+            onClick={async () => {
+              setNotice("");
+              await base44.auth.resendOtp(email).catch(() => null);
+              setNotice("A new code is on its way.");
+            }}
+            className="text-primary font-medium hover:underline"
+          >
             Resend
           </button>
         </p>
@@ -172,7 +232,7 @@ export default function Register() {
         <>
           Already have an account?{" "}
           <Link
-            to={"/login" + (safeReturnTo() !== "/" ? "?returnTo=" + encodeURIComponent(safeReturnTo()) : "")}
+            to={"/login" + (returnTo !== "/" ? "?returnTo=" + encodeURIComponent(returnTo) : "")}
             className="text-primary font-medium hover:underline"
           >
             Log in
@@ -180,34 +240,9 @@ export default function Register() {
         </>
       }
     >
-      <div className="space-y-2.5 mb-6">
-        <Button
-          variant="outline"
-          className="w-full h-12 text-sm font-medium"
-          onClick={handleGoogle}
-        >
-          <GoogleIcon className="w-5 h-5 mr-2" />
-          Continue with Google
-        </Button>
-        <Button
-          variant="outline"
-          className="w-full h-12 text-sm font-medium"
-          onClick={handleMicrosoft}
-        >
-          <MicrosoftIcon className="w-5 h-5 mr-2" />
-          Continue with Microsoft
-        </Button>
-        <Button
-          variant="outline"
-          className="w-full h-12 text-sm font-medium"
-          onClick={handleApple}
-        >
-          <AppleIcon className="w-5 h-5 mr-2" />
-          Continue with Apple
-        </Button>
-      </div>
+      <ProviderButtons onPick={pickProvider} busy={providerBusy} disabled={busy} />
 
-      <div className="relative mb-6">
+      <div className="relative my-6">
         <div className="absolute inset-0 flex items-center">
           <div className="w-full border-t border-border" />
         </div>
@@ -217,12 +252,12 @@ export default function Register() {
       </div>
 
       {error && (
-        <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+        <div role="alert" className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={startSignUp} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="email">Email</Label>
           <div className="relative">
@@ -248,7 +283,7 @@ export default function Register() {
               id="password"
               type="password"
               autoComplete="new-password"
-              placeholder="••••••••"
+              placeholder="At least 8 characters"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="pl-10 h-12"
@@ -257,7 +292,7 @@ export default function Register() {
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="confirm">Confirm Password</Label>
+          <Label htmlFor="confirm">Confirm password</Label>
           <div className="relative">
             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
             <Input
@@ -272,11 +307,11 @@ export default function Register() {
             />
           </div>
         </div>
-        <Button type="submit" className="w-full h-12 font-medium" disabled={loading}>
-          {loading ? (
+        <Button type="submit" className="w-full h-12 font-medium" disabled={busy}>
+          {busy ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Creating account...
+              Sending your code...
             </>
           ) : (
             "Create account"

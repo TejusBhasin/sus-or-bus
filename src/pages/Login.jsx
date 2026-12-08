@@ -1,87 +1,212 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { base44 } from "@/api/base44Client";
-import { loginAccount } from "@/functions/loginAccount";
-import { saveAccount, linkPlatformSession, finishProviderLink, rememberReturnTo, recallReturnTo, cameFromProvider } from "@/lib/accountSession";
+import { LogIn, Mail, Lock, Loader2, KeyRound, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LogIn, Mail, Lock, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
-import GoogleIcon from "@/components/GoogleIcon";
-import { MicrosoftIcon, AppleIcon } from "@/components/ProviderIcons";
-import LegacyAccountNotice from "@/components/LegacyAccountNotice";
-import { safeReturnTo } from "@/lib/authReturnTo";
+import ProviderButtons from "@/components/auth/ProviderButtons";
+import MfaFlow from "@/components/MfaFlow";
+import { MfaScreen } from "@/components/MfaParts";
+import { loginWithMfa } from "@/lib/authMfa";
+import { redeemRecoveryCode, signIn } from "@/lib/auth/api";
+import { saveSession, stashRecoveryCode } from "@/lib/auth/session";
+import { cameFromProvider, linkPlatformAccount, startProvider } from "@/lib/auth/providers";
+import { recallReturnTo, safeReturnTo } from "@/lib/auth/returnTo";
 
 export default function Login() {
+  const returnTo = safeReturnTo();
+  const dest = returnTo !== "/" ? returnTo : "/account";
+  const [mode, setMode] = useState(() =>
+    new URLSearchParams(window.location.search).get("mode") === "recovery" ? "recovery" : "password"
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  // Post-login destination (e.g. the MCP OAuth consent page sends users here
-  // with returnTo so the grant flow can resume). Same-origin paths only.
-  const returnTo = safeReturnTo();
+  const [busy, setBusy] = useState(false);
+  const [providerBusy, setProviderBusy] = useState("");
+  const [finishing, setFinishing] = useState(false);
+  const [mfa, setMfa] = useState(null);
 
-  // Coming back from Google / Microsoft / Apple: the platform session is now
-  // live, so link it to the matching Sus or Bus account and open it.
+  // Back from Google / Microsoft / Apple: the platform session is live, so open
+  // the account it belongs to.
   useEffect(() => {
     if (!cameFromProvider()) return;
-    finishProviderLink(recallReturnTo(returnTo)).then((ok) => {
-      if (!ok) {
-        setError(
-          "We could not finish that sign-in. Try again, or sign in with your email and password."
-        );
+    setFinishing(true);
+    linkPlatformAccount().then((account) => {
+      if (account) {
+        window.location.href = recallReturnTo(dest);
+        return;
       }
+      setFinishing(false);
+      setError(
+        "We could not finish that sign-in. Try again, or sign in with your email and password."
+      );
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const pickProvider = async (provider) => {
     setError("");
-    setLoading(true);
+    setProviderBusy(provider);
     try {
-      // Sign in with the Sus or Bus account first — that is the account this
-      // site and the browser extension use.
-      let handled = false;
-      try {
-        const res = await loginAccount({ email, password, source: "web" });
-        const data = res.data || {};
-        if (data.token) {
-          saveAccount(data);
-          window.location.href = returnTo !== "/" ? returnTo : "/account";
-          handled = true;
-        } else if (data.error) {
-          throw new Error(data.error);
-        }
-      } catch (err) {
-        const message = err?.response?.data?.error || err.message || "";
-        // No Sus or Bus account with this email: fall through to the owner
-        // (platform) account so the admin page stays reachable.
-        if (!/no account/i.test(message)) throw new Error(message);
-      }
-      if (handled) return;
-
-      await base44.auth.loginViaEmailPassword(email, password);
-      await linkPlatformSession();
-      window.location.href = returnTo;
+      await startProvider(provider, "/login");
     } catch (err) {
-      setError(err.message || "Invalid email or password");
-    } finally {
-      setLoading(false);
+      setError(err.message || "Could not open that sign-in.");
+      setProviderBusy("");
     }
   };
 
-  // Providers return to a bare path: a query string in the return address is
-  // fragile once the platform appends its own token. The destination is
-  // remembered here and restored when the provider sends the user back.
-  const startProvider = (provider) => {
-    rememberReturnTo(returnTo);
-    base44.auth.loginWithProvider(provider, "/login");
+  const submitPassword = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    setError("");
+    setBusy(true);
+    try {
+      try {
+        const account = await signIn(email, password);
+        if (!account.token) throw new Error("Could not sign you in. Try again.");
+        saveSession(account);
+        window.location.href = dest;
+        return;
+      } catch (err) {
+        // No Sus or Bus account on this email: it may be the owner's platform
+        // account, which signs in with the platform itself.
+        if (!/no account/i.test(err.message || "")) throw err;
+      }
+      const result = await loginWithMfa(email, password);
+      if (result?.mfa_required) {
+        setMfa(result);
+        setBusy(false);
+        return;
+      }
+      const account = await linkPlatformAccount();
+      if (!account) throw new Error("We could not open your account. Try again.");
+      window.location.href = dest;
+    } catch (err) {
+      setError(err.message || "Could not sign you in.");
+      setBusy(false);
+    }
   };
 
-  const handleGoogle = () => startProvider("google");
-  const handleMicrosoft = () => startProvider("microsoft");
-  const handleApple = () => startProvider("apple");
+  const submitRecovery = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    setError("");
+    if (newPassword.length < 8) {
+      setError("Choose a password of at least 8 characters.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const account = await redeemRecoveryCode(email, code, newPassword);
+      saveSession(account);
+      stashRecoveryCode(account.recoveryCode);
+      window.location.href = dest;
+    } catch (err) {
+      setError(err.message || "That code did not work.");
+      setBusy(false);
+    }
+  };
+
+  const switchMode = (next) => {
+    setMode(next);
+    setError("");
+  };
+
+  if (mfa) {
+    return (
+      <MfaScreen>
+        <MfaFlow challenge={mfa} returnTo={dest} />
+      </MfaScreen>
+    );
+  }
+
+  if (finishing) {
+    return (
+      <AuthLayout icon={LogIn} title="Signing you in" subtitle="One moment">
+        <div className="flex justify-center py-6">
+          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        </div>
+      </AuthLayout>
+    );
+  }
+
+  if (mode === "recovery") {
+    return (
+      <AuthLayout
+        icon={KeyRound}
+        title="Use a recovery code"
+        subtitle="Sign back in with the code you saved"
+        footer={
+          <button
+            type="button"
+            onClick={() => switchMode("password")}
+            className="inline-flex items-center gap-1.5 text-primary font-medium hover:underline"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Back to sign in
+          </button>
+        }
+      >
+        {error && (
+          <div role="alert" className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+            {error}
+          </div>
+        )}
+        <form onSubmit={submitRecovery} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="recovery-email">Email</Label>
+            <Input
+              id="recovery-email"
+              type="email"
+              autoComplete="email"
+              autoFocus
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-12"
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="recovery-code">Recovery code</Label>
+            <Input
+              id="recovery-code"
+              type="text"
+              autoComplete="one-time-code"
+              placeholder="XXXXX-XXXXX-XXXXX-XXXXX"
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              className="h-12 font-mono tracking-wider"
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="recovery-password">New password</Label>
+            <Input
+              id="recovery-password"
+              type="password"
+              autoComplete="new-password"
+              placeholder="At least 8 characters"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="h-12"
+              required
+            />
+          </div>
+          <Button type="submit" className="w-full h-12 font-medium" disabled={busy}>
+            {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+            Recover account
+          </Button>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            The code is used up once it works, and a fresh one is issued for you right after.
+          </p>
+        </form>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout
@@ -90,7 +215,7 @@ export default function Login() {
       subtitle="Log in to your account"
       footer={
         <>
-          Don't have an account?{" "}
+          Don&apos;t have an account?{" "}
           <Link
             to={"/register" + (returnTo !== "/" ? "?returnTo=" + encodeURIComponent(returnTo) : "")}
             className="text-primary font-medium hover:underline"
@@ -100,36 +225,9 @@ export default function Login() {
         </>
       }
     >
-      <LegacyAccountNotice />
+      <ProviderButtons onPick={pickProvider} busy={providerBusy} disabled={busy} />
 
-      <div className="space-y-2.5 mb-6">
-        <Button
-          variant="outline"
-          className="w-full h-12 text-sm font-medium"
-          onClick={handleGoogle}
-        >
-          <GoogleIcon className="w-5 h-5 mr-2" />
-          Continue with Google
-        </Button>
-        <Button
-          variant="outline"
-          className="w-full h-12 text-sm font-medium"
-          onClick={handleMicrosoft}
-        >
-          <MicrosoftIcon className="w-5 h-5 mr-2" />
-          Continue with Microsoft
-        </Button>
-        <Button
-          variant="outline"
-          className="w-full h-12 text-sm font-medium"
-          onClick={handleApple}
-        >
-          <AppleIcon className="w-5 h-5 mr-2" />
-          Continue with Apple
-        </Button>
-      </div>
-
-      <div className="relative mb-6">
+      <div className="relative my-6">
         <div className="absolute inset-0 flex items-center">
           <div className="w-full border-t border-border" />
         </div>
@@ -139,12 +237,12 @@ export default function Login() {
       </div>
 
       {error && (
-        <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+        <div role="alert" className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={submitPassword} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="email">Email</Label>
           <div className="relative">
@@ -183,8 +281,8 @@ export default function Login() {
             />
           </div>
         </div>
-        <Button type="submit" className="w-full h-12 font-medium" disabled={loading}>
-          {loading ? (
+        <Button type="submit" className="w-full h-12 font-medium" disabled={busy}>
+          {busy ? (
             <>
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               Logging in...
@@ -194,6 +292,17 @@ export default function Login() {
           )}
         </Button>
       </form>
+
+      <p className="text-center text-xs text-muted-foreground mt-4">
+        Lost your password?{" "}
+        <button
+          type="button"
+          onClick={() => switchMode("recovery")}
+          className="text-primary font-medium hover:underline"
+        >
+          Use a recovery code
+        </button>
+      </p>
     </AuthLayout>
   );
 }

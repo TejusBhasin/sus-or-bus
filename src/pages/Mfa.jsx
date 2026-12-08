@@ -8,7 +8,7 @@ import MfaFlow from "@/components/MfaFlow";
 import MfaManage from "@/components/MfaManage";
 import { MfaHeader, MfaNotice, MfaScreen, useAppInfo } from "@/components/MfaParts";
 import { finishSignIn, resumeMfa, signInToManageMfa, signInWithProvider } from "@/lib/authMfaFlow";
-import { safeReturnTo } from "@/lib/authReturnTo";
+import { safeReturnTo } from "@/lib/auth/returnTo";
 
 const PROVIDERS = [
   { id: "google", flag: "enable_google_login", name: "Google" },

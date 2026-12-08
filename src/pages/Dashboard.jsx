@@ -6,13 +6,13 @@ import NerdModeToggle from '@/components/susbus/NerdModeToggle';
 import ThreatLandscape from '@/components/dashboard/ThreatLandscape';
 import { loadScanStats } from '@/lib/scanStats';
 import { buildTakeaway } from '@/lib/takeaway';
-import { getSavedAccount } from '@/pages/Account';
+import { getSession } from '@/lib/auth/session';
 import { useTheme } from '@/lib/theme';
 import { Button } from '@/components/ui/button';
 import { Printer, Loader2, ShieldAlert } from 'lucide-react';
 
 export default function Dashboard() {
-  const [session] = useState(() => getSavedAccount());
+  const [session] = useState(() => getSession());
   const [stats, setStats] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
