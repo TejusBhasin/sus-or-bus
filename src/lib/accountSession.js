@@ -25,8 +25,11 @@ export function recallReturnTo(fallback = '/account') {
   }
 }
 
-// True when this page load is the provider sending the user back.
+// True when this page load is the provider sending the user back. The token it
+// arrives with is removed from the URL by the SDK before this page runs, so the
+// arrival is read from appParams, which saw it first.
 export function cameFromProvider() {
+  if (appParams.providerReturn) return true;
   const params = new URLSearchParams(window.location.search);
   const hash = window.location.hash || '';
   return params.get('linked') === '1' || params.has('access_token') || hash.includes('access_token');
