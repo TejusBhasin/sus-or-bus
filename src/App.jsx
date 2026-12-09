@@ -8,23 +8,24 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import TabBar from './components/susbus/TabBar';
+// Loaded up front so tapping Settings or a sign-in button opens instantly
+import Settings from '@/pages/Settings';
+import Login from '@/pages/Login';
+import Register from '@/pages/Register';
+import ForgotPassword from '@/pages/ForgotPassword';
+import ResetPassword from '@/pages/ResetPassword';
+import Mfa from '@/pages/Mfa';
+import Account from '@/pages/Account';
 // Add page imports here (lazy-loaded so the app opens fast)
 const Home = lazy(() => import('./pages/Home'));
 const Report = lazy(() => import('@/pages/Report'));
 const Terms = lazy(() => import('@/pages/Terms'));
 const Privacy = lazy(() => import('@/pages/Privacy'));
-const Settings = lazy(() => import('@/pages/Settings'));
 const Faq = lazy(() => import('@/pages/Faq'));
 const Extension = lazy(() => import('@/pages/Extension'));
 const History = lazy(() => import('@/pages/History'));
 const Dashboard = lazy(() => import('@/pages/Dashboard'));
-const Account = lazy(() => import('@/pages/Account'));
 const Admin = lazy(() => import('@/pages/Admin'));
-const Login = lazy(() => import('@/pages/Login'));
-const Register = lazy(() => import('@/pages/Register'));
-const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'));
-const ResetPassword = lazy(() => import('@/pages/ResetPassword'));
-const Mfa = lazy(() => import('@/pages/Mfa'));
 import { LanguageProvider } from '@/lib/i18n';
 import { ThemeProvider } from '@/lib/theme';
 

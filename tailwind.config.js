@@ -2,6 +2,8 @@
 module.exports = {
     darkMode: ["class"],
     content: ["./index.html", "./src/**/*.{ts,tsx,js,jsx}"],
+    // Hover styles only on devices with a real pointer, so taps don't leave buttons stuck in a hover state.
+    future: { hoverOnlyWhenSupported: true },
   theme: {
   	extend: {
   		opacity: Object.fromEntries(Array.from({ length: 101 }, (_, i) => [i, `${i / 100}`])),

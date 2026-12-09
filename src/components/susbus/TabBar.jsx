@@ -33,7 +33,7 @@ export default function TabBar() {
               onClick={() => navigate(tab.path)}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'flex flex-col items-center justify-center gap-0.5 h-16 px-4 text-xs font-medium transition-colors',
+                'flex flex-col items-center justify-center gap-0.5 h-16 px-4 text-xs font-medium transition-colors active:bg-secondary/50',
                 active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
               )}
             >

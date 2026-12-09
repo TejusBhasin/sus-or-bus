@@ -94,6 +94,12 @@
     @apply select-none;
   }
 
+  /* Removes the tap delay and the grey flash on mobile, and makes presses register immediately. */
+  button, a, [role="button"], [role="tab"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   pre, [class*="overflow-auto"], [class*="overflow-y-auto"], [class*="overflow-x-auto"] {
     overscroll-behavior: none;
     scrollbar-width: none;
