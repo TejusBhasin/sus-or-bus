@@ -23,7 +23,7 @@ import AnalyzingLoader from '@/components/susbus/AnalyzingLoader';
 import SiteOwnerFixPrompt from '@/components/susbus/SiteOwnerFixPrompt';
 import ScanExtras from '@/components/susbus/scanreport/ScanExtras';
 import ShareButtons from '@/components/susbus/ShareButtons';
-import { analyzeContent } from '@/functions/analyzeContent';
+import { analyzeContent } from '@/lib/analyzeContent';
 import { setPendingReport, getPendingReport, clearPendingReport, setAnalyzeError } from '@/lib/pendingReport';
 
 const typeIcon = { url: Globe, html: Code2, code: Code2, email: Mail, text: FileText, terms: Scale, document: FileText };

@@ -205,19 +205,30 @@ async function writeCache(cache) {
 async function scanOrigin(origin) {
   // A hung request would poison the in-flight cache for this origin and
   // leave every later check of that site spinning — give up after 45s.
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 45000);
+  // A dropped connection is retried once, so a momentary blip never shows up
+  // as "couldn't reach Sus or Bus".
   let resp;
-  try {
-    resp = await fetch(ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ inputType: 'url', content: origin }),
-      signal: ctrl.signal
-    });
-  } finally {
-    clearTimeout(timer);
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 45000);
+    try {
+      resp = await fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ inputType: 'url', content: origin }),
+        signal: ctrl.signal
+      });
+      lastErr = null;
+      break;
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 900));
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  if (lastErr) throw lastErr;
   const data = await resp.json();
   if (!resp.ok || !data || data.error) throw new Error((data && data.error) || 'Scan failed');
   return {

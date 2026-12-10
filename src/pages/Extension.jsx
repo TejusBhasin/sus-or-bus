@@ -110,7 +110,7 @@ export default function Extension() {
             New pushes and updates land here on the site 3–5 business days sooner than on the store —
             every version has to sit in Google's approval queue first.
           </p>
-          <p className="mt-2 text-xs text-muted-foreground font-mono">sus-or-bus.zip · v1.6.2 · free</p>
+          <p className="mt-2 text-xs text-muted-foreground font-mono">sus-or-bus.zip · v1.6.3 · free</p>
         </div>
 
         {/* What it is */}
@@ -126,7 +126,7 @@ export default function Extension() {
             continue or cancel. Open a site directly — a pinned tab, bookmark, or typed address —
             and the full report covers the screen until you choose to proceed. It uses the same
             safety engine as this app, so the rating you see in the popup is the same analysis you
-            get here — with the full report one tap away. Every site scan also reads the site\u2019s own terms & conditions and privacy policy and tells you what they really mean — warnings or green lights included.
+            get here — with the full report one tap away. Every site scan also reads the site’s own terms & conditions and privacy policy and tells you what they really mean — warnings or green lights included.
           </p>
         </section>
 
@@ -204,7 +204,7 @@ export default function Extension() {
               <Download className="w-4 h-4" />
               Download for Safari
             </a>
-            <p className="mt-2 text-xs text-muted-foreground font-mono">sus-or-bus-safari.zip · v1.5.3 · macOS 12+</p>
+            <p className="mt-2 text-xs text-muted-foreground font-mono">sus-or-bus-safari.zip · v1.5.4 · macOS 12+</p>
           </div>
           <ol className="mt-4 rounded-2xl border border-border bg-card/60 divide-y divide-border">
             {[
