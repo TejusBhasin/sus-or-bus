@@ -759,6 +759,53 @@ const TEXT_PATTERNS = [
     title: 'Pushes a click to resolve the situation',
     description: 'The text funnels the reader to one click to resolve the situation, bypassing normal navigation.',
     simpleDescription: 'It insists you click its link to fix things. Real sites let you go there yourself.'
+  },
+  // Advance-fee giveaway: goods offered free of charge, money demanded up
+  // front to release them. The defining structure of "estate giveaway" and
+  // "free prize" fraud, and the reason a message like this can contain no
+  // links, no credential lure and no prize claim and still be a scam.
+  {
+    re: /(?:\b(?:shipping|handling|delivery|customs|clearance|processing|release)\b[^.!?]{0,30}\bfee\b|\bfee\b[^.!?]{0,30}\bper item\b)[^.!?]{0,40}(?:[$£€]\s?\d|\b\d+\s?(?:dollars|usd|gbp|eur)\b)/i,
+    also: /\bfree of charge\b|\bgiving away\b|\bgiveaway\b|\boffered free\b|\bcomplimentary\b|\bfor free\b|\bno cost\b/i,
+    severity: 'bad',
+    category: 'email',
+    title: 'Free items with a fee attached',
+    description:
+      'The message offers goods at no charge and then requires an up-front fee to release them. Advance-fee framing is the defining structure of this fraud: the goods do not exist, and the fee is the actual product.',
+    simpleDescription:
+      'The items are supposedly free, but you have to pay a fee first. The fee is the only real thing here.'
+  },
+  {
+    re: /\b(?:do not|don't|dont|please do not|kindly do not)\s+reply\b/i,
+    also: /\btext (?:message|me|us)\b|\bmessage (?:me|us) (?:at|on|via)\b|\bwhatsapp\b|\btelegram\b|\bdm (?:me|us)\b|\btext (?:me|us) at\b/i,
+    severity: 'bad',
+    category: 'email',
+    title: 'Steers you off email and says not to reply',
+    description:
+      'The message tells the reader not to reply by email and to make contact through a personal phone number or chat app instead. Moving the exchange off every recorded channel is standard in advance-fee fraud, and it keeps the sender from being traced or reported.',
+    simpleDescription:
+      'It tells you not to reply to the email and to text a phone number instead. Scammers do this so nothing is written down and the sender stays hidden.'
+  },
+  {
+    re: /\b(?:zelle|chime|cash app|venmo|apple pay|google pay|paypal friends and family|western union|moneygram)\b/i,
+    also: /\bfee\b|\bpayment\b|\bpay\b|\bsend\b|\btransfer\b/i,
+    severity: 'warning',
+    category: 'email',
+    title: 'Points to an irreversible payment app',
+    description:
+      'Payment is routed through a peer-to-peer app (Zelle, Chime, Cash App, Venmo, Apple Pay). Those transfers settle instantly with no buyer protection and cannot be recalled, which is why advance-fee fraud names them explicitly.',
+    simpleDescription:
+      'It wants money through an app like Zelle or Chime. Those payments leave your account straight away and cannot be taken back.'
+  },
+  {
+    re: /\b(?:your )?(?:full|complete)\s+name\b[\s\S]{0,160}?\b(?:delivery|shipping|home|postal)\s+address\b|\b(?:delivery|shipping|home|postal)\s+address\b[\s\S]{0,160}?\b(?:full|complete)\s+name\b/i,
+    severity: 'warning',
+    category: 'email',
+    title: 'Asks for your name and home address together',
+    description:
+      'The message collects a full name and a physical address in the same request. Paired with an up-front payment demand, that is the data set advance-fee fraud needs to appear legitimate and to keep the target engaged.',
+    simpleDescription:
+      'It asks for your full name and home address. Together with a payment request, that is what a scam needs to look real.'
   }
 ];
 
@@ -860,7 +907,9 @@ export function analyzeTextContent(content, kind) {
   }
 
   for (const p of TEXT_PATTERNS) {
-    if (p.re.test(content)) {
+    // A pattern may require a second signal in the same text, so a common
+    // phrase on its own ("do not reply") is never enough to flag anything.
+    if (p.re.test(content) && (!p.also || p.also.test(content))) {
       matchedAny = true;
       pushFinding(findings, {
         title: p.title,
@@ -1043,7 +1092,7 @@ const TAG_HINTS = [
   ['headers', /header|content-security|x-frame|nosniff|mime|framing/i],
   ['trackers', /tracker|analytics|pixel|cookie|third-party/i],
   ['code', /script|obfuscat|eval|scrambl|iframe/i],
-  ['reputation', /brand|impersonat|domain|address/i],
+  ['reputation', /brand|impersonat|lookalike|spoof|typosquat|domain name|normal domain/i],
   ['content', /scam|urgency|prize|redirect|wording|copy/i],
   ['policy', /policy|terms|privacy/i]
 ];

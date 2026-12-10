@@ -21,6 +21,8 @@ const CNT = ["content"];
 const POL = ["policy", "privacy"];
 const TRK = ["privacy", "trackers"];
 
+const PAGE_ONLY = new Set(["headers", "transport", "trackers", "code", "policy"]);
+
 export const BUILT_IN: Record<string, Phrase[]> = {
   bus_lead: [
     { t: "Automated evidence scan of this {kind} returned a BUS verdict with {good} positive and {warn} cautionary signals.", tags: SEC },
@@ -48,7 +50,8 @@ export const BUILT_IN: Record<string, Phrase[]> = {
     { t: "Multiple risk vectors for this {kind} scored badly, and the page behaviour agrees." },
     { t: "Rule evaluation on this {kind} produced evidence a visitor should act on." },
     { t: "The heuristic pipeline rated this {kind} as high exposure once the findings were weighed." },
-    { t: "Nothing in this {kind} earned the benefit of the doubt." }
+    { t: "Nothing in this {kind} earned the benefit of the doubt." },
+    { t: "The wording and structure of this {kind} match a documented fraud pattern.", tags: ["email", ...CNT] }
   ],
   good_note: [
     { t: "Positive signals include {good} clean observations across transport, content and governance." },
@@ -61,7 +64,8 @@ export const BUILT_IN: Record<string, Phrase[]> = {
     { t: "The address itself followed ordinary naming conventions.", tags: REP },
     { t: "Nothing in the retrieved markup suggested a cloned or injected page.", tags: [...CDE, ...CNT] },
     { t: "Tracking exposure stayed limited and, where present, disclosed.", tags: TRK },
-    { t: "Sign-in surfaces, where they exist, pointed at the same origin.", tags: FRM }
+    { t: "Sign-in surfaces, where they exist, pointed at the same origin.", tags: FRM },
+    { t: "No credential lure, payment demand or lookalike link appeared in this {kind}.", tags: ["email"] }
   ],
   caution_note: [
     { t: "{warn} cautionary signals were recorded, none of them decisive on their own." },
@@ -73,7 +77,9 @@ export const BUILT_IN: Record<string, Phrase[]> = {
     { t: "{warn} observations sit in the grey zone between careless and careless enough to matter." },
     { t: "A sign-in surface exists, which always raises the stakes on address accuracy.", tags: FRM },
     { t: "A few infrastructure details are exposed that a hardened site would hide.", tags: HDR },
-    { t: "There is not enough here to condemn the site, but enough to stay alert." }
+    { t: "There is not enough here to condemn the site, but enough to stay alert." },
+    { t: "Payment is steered toward a channel that cannot be reversed.", tags: ["email"] },
+    { t: "Details are collected by a person, off the record, rather than by a system you can trace.", tags: ["email"] }
   ],
   red_note: [
     { t: "{bad} high-severity findings were recorded and they drive the verdict." },
@@ -85,7 +91,8 @@ export const BUILT_IN: Record<string, Phrase[]> = {
     { t: "The page redirects itself before a visitor can read it.", tags: CNT },
     { t: "The evidence points at infrastructure built to deceive rather than to serve." },
     { t: "{bad} signals cross the line from careless to actively unsafe." },
-    { t: "Taken together the findings describe a credential-harvesting pattern.", tags: [...FRM, ...CNT] }
+    { t: "Taken together the findings describe a credential-harvesting pattern.", tags: [...FRM, ...CNT] },
+    { t: "An offer is paired with an up-front payment demand, the advance-fee structure.", tags: ["email", ...CNT] }
   ],
   close_bus: [
     { t: "Reading or browsing is reasonable; treat anything that asks for money or a password with the usual care." },
@@ -105,7 +112,8 @@ export const BUILT_IN: Record<string, Phrase[]> = {
     { t: "If you already entered a password, change it now and turn on two-factor authentication.", tags: FRM },
     { t: "Report the link rather than forwarding it on." },
     { t: "Assume anything entered here is collected." },
-    { t: "Do not download anything from this page.", tags: CDE }
+    { t: "Do not download anything from this page.", tags: CDE },
+    { t: "Do not reply, send money, or share your address with this sender.", tags: ["email"] }
   ],
   caveat: [
     { t: "Automated heuristics cannot see intent, only evidence." },
@@ -133,7 +141,8 @@ export const BUILT_IN: Record<string, Phrase[]> = {
     { t: "The page behaves like a fake." },
     { t: "Too many things are wrong here to trust it." },
     { t: "This is the sort of page that takes people's details.", tags: FRM },
-    { t: "Leave this one alone." }
+    { t: "Leave this one alone." },
+    { t: "This message has the shape of a scam: something free, a fee, and a push to pay it.", tags: ["email"] }
   ],
   plain_extra: [
     { t: "A few things still looked off, so double-check before sharing information." },
@@ -167,6 +176,9 @@ export type PhraseContext = {
 function fitScore(p: Phrase, ctx: PhraseContext) {
   let s = 0;
   for (const tag of p.tags || []) s += ctx.tags.has(tag) ? 6 : -4;
+  // A fetched page has headers, transport and markup; a pasted message or a
+  // document does not, so lines about those are wrong outside a site scan.
+  if (ctx.kind !== "site" && (p.tags || []).some((t) => PAGE_ONLY.has(t))) s -= 10;
   if (p.i != null) s -= Math.abs(p.i - ctx.intensity) * 4;
   if (p.kinds && !p.kinds.includes(ctx.kind)) s -= 4;
   if (/\{lead\}/.test(p.t) && !ctx.lead) s -= 5;
