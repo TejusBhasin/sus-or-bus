@@ -1,6 +1,16 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { readConfigRecord } from '../../shared/extensionConfigStore.ts';
 
+// An announcement carries its own end date, and the expiry is enforced here so
+// the note stops reaching every installed extension on time without a new build.
+function liveAnnouncement(record) {
+  const text = String(record.announcement || '');
+  if (!text) return '';
+  const until = Date.parse(String(record.announcement_expires || ''));
+  if (Number.isFinite(until) && until < Date.now()) return '';
+  return text;
+}
+
 // Public, read-only live configuration for the published browser extension.
 // The extension fetches this and merges it over its baked-in defaults. It is
 // DATA only — never code — which keeps the extension compliant with the
@@ -19,7 +29,7 @@ export default async function(req) {
             trusted_domains: record.trusted_domains || [],
             cache_days: record.cache_days,
             max_cache_entries: record.max_cache_entries,
-            announcement: record.announcement || ''
+            announcement: liveAnnouncement(record)
           }
         : {},
       version: record ? String(record.updated_date || record.created_date || '') : ''

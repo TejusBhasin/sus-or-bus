@@ -451,4 +451,39 @@ async function load() {
   }
 }
 
+/* ---------- Live announcement (data only, fetched from the site) ---------- */
+
+const CONFIG_ENDPOINT = 'https://susorbus.com/functions/extensionConfig';
+
+// The site enforces the announcement's end date, so the note stops showing on
+// its own — no new extension build needed.
+async function loadAnnouncement() {
+  const el = $('announcement');
+  try {
+    const [res, s] = await Promise.all([
+      fetch(CONFIG_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      }),
+      chrome.storage.local.get(['sb_announcement_dismissed'])
+    ]);
+    const data = await res.json().catch(() => null);
+    const cfg = data && data.config;
+    if (!res.ok || !cfg || !cfg.announcement || data.version === s.sb_announcement_dismissed) return;
+    $('announcement-text').textContent = cfg.announcement;
+    el.dataset.version = data.version || '';
+    el.hidden = false;
+  } catch {
+    /* offline — nothing to show */
+  }
+}
+
+$('announcement-dismiss').addEventListener('click', async () => {
+  const el = $('announcement');
+  await chrome.storage.local.set({ sb_announcement_dismissed: el.dataset.version || '' }).catch(() => {});
+  el.hidden = true;
+});
+
+loadAnnouncement();
 load();

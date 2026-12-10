@@ -21,7 +21,11 @@
     },
     "announcement": {
       "type": "string",
-      "description": "Short note shown at the top of the extension popup until the user dismisses it"
+      "description": "Short note shown at the top of the extension popup until the user dismisses it or the end date passes"
+    },
+    "announcement_expires": {
+      "type": "string",
+      "description": "Date (YYYY-MM-DD or ISO) after which the announcement stops reaching every extension install"
     },
     "description": {
       "type": "string",

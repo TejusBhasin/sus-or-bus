@@ -15,6 +15,7 @@ export default function ExtensionConfigForm() {
   const [cacheDays, setCacheDays] = useState('7');
   const [maxEntries, setMaxEntries] = useState('500');
   const [announcement, setAnnouncement] = useState('');
+  const [announcementExpires, setAnnouncementExpires] = useState('');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
@@ -27,6 +28,7 @@ export default function ExtensionConfigForm() {
         if (c.cache_days) setCacheDays(String(c.cache_days));
         if (c.max_cache_entries) setMaxEntries(String(c.max_cache_entries));
         setAnnouncement(c.announcement || '');
+        setAnnouncementExpires(String(c.announcement_expires || '').slice(0, 10));
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -42,7 +44,8 @@ export default function ExtensionConfigForm() {
         trusted_domains: domains.split('\n').map((s) => s.trim()).filter(Boolean),
         cache_days: Number(cacheDays),
         max_cache_entries: Number(maxEntries),
-        announcement
+        announcement,
+        announcement_expires: announcementExpires
       });
       if (res.data?.error) {
         setError(res.data.error);
@@ -122,6 +125,20 @@ export default function ExtensionConfigForm() {
           />
           <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
             Shown to every extension user until they dismiss it. Leave empty for none.
+          </p>
+        </div>
+
+        <div>
+          <label className="text-xs font-mono text-muted-foreground">Announcement ends</label>
+          <Input
+            type="date"
+            value={announcementExpires}
+            onChange={(e) => setAnnouncementExpires(e.target.value)}
+            className="mt-1 bg-background/60 border-border font-mono text-sm"
+          />
+          <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+            The note stops showing to every install after this date, even if nobody dismissed it. Leave
+            empty to keep it until each user dismisses it.
           </p>
         </div>
 
