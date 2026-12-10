@@ -806,6 +806,81 @@ const TEXT_PATTERNS = [
       'The message collects a full name and a physical address in the same request. Paired with an up-front payment demand, that is the data set advance-fee fraud needs to appear legitimate and to keep the target engaged.',
     simpleDescription:
       'It asks for your full name and home address. Together with a payment request, that is what a scam needs to look real.'
+  },
+  {
+    re: /\blate (?:husband|wife|father|mother|son|daughter|brother|sister)\b|\bdeceased\b|\bwidow(?:er)?\b|\bpassed away\b/i,
+    also: /\bgive away\b|\bgiving away\b|\bgiveaway\b|\bgiven away\b|\bfree of charge\b|\binherit(?:ance)?\b|\bestate\b/i,
+    severity: 'warning',
+    category: 'email',
+    title: 'Bereavement story attached to free goods',
+    description:
+      'A dead relative is invoked to explain why valuable goods are being given away for nothing. The bereavement story is the standard opening of estate and giveaway fraud: it explains the generosity and discourages questions.',
+    simpleDescription:
+      'It says a relative died and that is why the items are free. Scammers invent that story to make a giveaway sound believable.'
+  },
+  {
+    re: /\b(?:offer|giveaway|items?)\b[^.!?]{0,40}\bexpires?\b|\bwhile (?:stocks?|supplies) last\b|\bfirst come[, ]+first served\b|\bonce (?:all )?(?:the )?items? (?:are|have been) claimed\b/i,
+    also: /\bfree of charge\b|\bgiveaway\b|\bgive away\b|\bgiven away\b|\bno cost\b|\bcomplimentary\b/i,
+    severity: 'warning',
+    category: 'email',
+    title: 'Manufactured scarcity on a giveaway',
+    description:
+      'A deadline or a limited quantity is attached to the free offer, which pushes the reader to pay the fee before thinking it through. Genuine charities and retailers do not need to rush a stranger into a payment.',
+    simpleDescription:
+      'It says the free offer will run out soon. That pressure exists to make you pay the fee quickly.'
+  },
+  {
+    re: /\b(?:include|provide|send|supply|fill (?:in|out))\s+(?:the )?following\b/i,
+    also: /\bname\b|\baddress\b|\bphone\b|\bdetails\b/i,
+    severity: 'warning',
+    category: 'email',
+    title: 'Asks you to send personal details in a message',
+    description:
+      'The reader is asked to reply with a list of personal details. Real organisations collect data through an account page or a form, not by having someone type a name, address and phone number into a message.',
+    simpleDescription:
+      'It wants you to type out your personal details in a message. Real companies collect that on their own website, not in a text.'
+  },
+  {
+    re: /\bkindly\b/i,
+    also: /\b(?:send|pay|provide|contact|reply|transfer|confirm|forward)\b/i,
+    severity: 'warning',
+    category: 'email',
+    title: 'Formal "kindly" phrasing around a request',
+    description:
+      'The text uses "kindly" to soften a request for money, details or action. The phrasing is heavily over-represented in fraud correspondence and rare in ordinary business mail.',
+    simpleDescription:
+      'The word "kindly" before a request is one of the most common giveaways in scam messages.'
+  },
+  {
+    re: /\bbc1[a-z0-9]{8,}|\b0x[a-f0-9]{40}\b|\b[13][a-km-zA-HJ-NP-Z1-9]{25,34}\b/,
+    severity: 'bad',
+    category: 'email',
+    title: 'Contains a cryptocurrency wallet address',
+    description:
+      'A wallet address is embedded in the text. Payments to a wallet address are irreversible and the recipient cannot be identified, which is why extortion and fraud messages rely on them.',
+    simpleDescription:
+      'It gives a crypto wallet address. Money sent there is gone for good, and you cannot tell who received it.'
+  },
+  {
+    re: /\b(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|rb\.gy|cutt\.ly|is\.gd|ow\.ly|shorturl\.at|tiny\.cc)\b/i,
+    severity: 'warning',
+    category: 'email',
+    title: 'Uses a link shortener',
+    description:
+      'A shortened link hides its real destination until it is clicked. Legitimate organisations link to their own domain so the address can be read before it is opened.',
+    simpleDescription:
+      'A link is shortened, so you cannot see where it really goes until you click it.'
+  },
+  {
+    re: /from:\s*[^\n<]*<[^>@\s]+@(?:gmail|googlemail|outlook|hotmail|live|yahoo|aol|proton|protonmail|icloud)\.com>/i,
+    also: /\b(?:official|department|company|firm|bank|foundation|charity|delivery|support|customer service|estate)\b/i,
+    severity: 'warning',
+    category: 'email',
+    title: 'Official-sounding sender on a free email account',
+    description:
+      'The message presents itself as coming from an organisation, but the sending address is a free consumer mailbox rather than a domain that organisation owns.',
+    simpleDescription:
+      'It claims to be from a company but was sent from a free Gmail or Outlook address. Real companies write from their own domain.'
   }
 ];
 
@@ -887,6 +962,42 @@ function emailHeaderFindings(content, list) {
   }
 }
 
+// Independent signals that are each weak on their own but together describe an
+// advance-fee scam. The composite check below reads them as one algorithm.
+const FRAUD_SIGNALS = [
+  /\b(?:free of charge|giving away|give away|given away|giveaway|no cost|complimentary|for free)\b/i,
+  /\b(?:shipping|handling|delivery|processing|clearance|release|registration|administration)\b[^.!?]{0,30}\bfee\b/i,
+  /\b(?:zelle|chime|cash app|venmo|apple pay|google pay|western union|moneygram|bitcoin|gift card)\b/i,
+  /\b(?:do not|don't|dont)\s+reply\b|\btext (?:me|us) at\b|\bwhatsapp\b|\btelegram\b/i,
+  /\b(?:full|complete)\s+name\b|\b(?:home|delivery|postal|shipping)\s+address\b/i,
+  /\b(?:expire|while supplies last|first come|limited (?:time|quantity|stock))\b/i
+];
+
+// Real code structure, used to tell a pasted email apart from source code that
+// was only labelled "code" by mistake.
+const CODE_STRUCTURE = [
+  /\bfunction\s*\w*\s*\([^)]*\)\s*\{/,
+  /\b(?:const|let|var)\s+\w+\s*=/,
+  /=>/,
+  /\b(?:def|class)\s+\w+\s*[:(]/,
+  /<\?php|#include\s*</,
+  /^\s*(?:public|private|protected)\s+\w+.*\(/m,
+  /\b(?:console\.log|printf|System\.out)\s*\(/,
+  /[;{}]\s*$/m,
+  /\bimport\s+[^\n]+\bfrom\s+['"]/,
+  /\breturn\s+[^;\n]{1,40};/
+];
+
+/** True when the block reads as a message rather than as source code. */
+export function looksLikeMessage(content) {
+  const text = String(content || '');
+  if (!text.trim()) return false;
+  const structure = CODE_STRUCTURE.filter((re) => re.test(text)).length;
+  if (structure >= 2) return false;
+  if (/^\s*(?:from|to|subject|date|reply-to)\s*:/im.test(text)) return true;
+  return text.split(/[.!?]\s/).length >= 3;
+}
+
 export function analyzeTextContent(content, kind) {
   const findings = [];
   let matchedAny = false;
@@ -920,6 +1031,20 @@ export function analyzeTextContent(content, kind) {
       });
     }
   }
+  // Composite algorithm: count how many independent fraud signals appear in
+  // the same message. One is noise; three together is the advance-fee pattern.
+  const stacked = FRAUD_SIGNALS.filter((re) => re.test(content)).length;
+  if (stacked >= 3) {
+    matchedAny = true;
+    pushFinding(findings, {
+      title: 'Several independent fraud signals stack up',
+      severity: 'bad',
+      category: 'email',
+      description: `The scanner found ${stacked} independent fraud signals in the same message (free goods, an up-front fee, an irreversible payment rail, a channel switch, a request for personal details, manufactured scarcity). Each is weak on its own; together they are the advance-fee structure this genre of fraud always uses.`,
+      simpleDescription: `${stacked} separate scam tricks appear in one message. One alone could be a coincidence; together they are the pattern of a giveaway scam.`
+    });
+  }
+
   linkFindings(content, findings);
   if (kind === 'email') emailHeaderFindings(content, findings);
   if (!matchedAny && findings.length === 0) {

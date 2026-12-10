@@ -11,6 +11,7 @@ import {
   policyMainFindings,
   analyzeTextContent,
   analyzeCode,
+  looksLikeMessage,
   scoreFindings,
   buildSummaries
 } from '../../shared/scanEngine.ts';
@@ -107,6 +108,10 @@ export default async function(req) {
     } else if (!content) {
       return Response.json({ error: 'Content is required' }, { status: 400 });
     }
+
+    // What this scan actually was. Content mislabelled by the client is
+    // reclassified below, so the saved report names the checks that ran.
+    let reportType = inputType;
 
     const findings = [];
     const details = emptyDetails();
@@ -399,10 +404,18 @@ export default async function(req) {
       details.simple_code_notes = htmlAnalysis.simpleCodeNotes;
     } else if (inputType === 'code') {
       sourceCode = content.slice(0, 20000);
-      const codeAnalysis = analyzeCode(content);
-      findings.push(...codeAnalysis.findings);
-      details.codeNotes = codeAnalysis.codeNotes;
-      details.simple_code_notes = codeAnalysis.simpleCodeNotes;
+      if (looksLikeMessage(content)) {
+        // Labelled as code, but there is no code structure in it: a pasted
+        // email or message. Running the code checks would clear a scam for
+        // lacking code flaws, so the message checks run instead.
+        reportType = 'email';
+        findings.push(...analyzeTextContent(content, 'email'));
+      } else {
+        const codeAnalysis = analyzeCode(content);
+        findings.push(...codeAnalysis.findings);
+        details.codeNotes = codeAnalysis.codeNotes;
+        details.simple_code_notes = codeAnalysis.simpleCodeNotes;
+      }
     } else if (inputType === 'terms') {
       // The input IS a policy document: analyze it as one, and let its
       // points double as the main findings.
@@ -448,17 +461,17 @@ export default async function(req) {
     // --- score, summarize, save ---
     const result = scoreFindings(findings);
     const phrases = await loadVariations(base44);
-    const seed = (inputType === 'url' ? 'url:' + url : inputType + ':' + content.slice(0, 200)) + ':' + new Date().toISOString();
+    const seed = (reportType === 'url' ? 'url:' + url : reportType + ':' + content.slice(0, 200)) + ':' + new Date().toISOString();
     const kind =
-      inputType === 'url' ? 'site' : inputType === 'document' ? 'document' : inputType === 'email' ? 'message' : 'input';
+      reportType === 'url' ? 'site' : reportType === 'document' ? 'document' : reportType === 'email' ? 'message' : 'input';
     const summaries = buildSummaries(result.points, result.verdict, seed, phrases, kind);
     details.redFlags = result.redFlags;
     details.greenFlags = result.greenFlags;
 
     const report = await base44.asServiceRole.entities.Report.create({
-      input_type: inputType,
-      input_content: inputType === 'document' ? `Document: ${fileName || 'uploaded file'}` : content.slice(0, 5000),
-      url: inputType === 'document' ? fileUrl : url,
+      input_type: reportType,
+      input_content: reportType === 'document' ? `Document: ${fileName || 'uploaded file'}` : content.slice(0, 5000),
+      url: reportType === 'document' ? fileUrl : url,
       verdict: result.verdict,
       score: result.score,
       summary: summaries.summary,

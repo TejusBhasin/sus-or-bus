@@ -15,6 +15,7 @@ import HomeSections from '@/components/susbus/HomeSections';
 import OurStory from '@/components/susbus/OurStory';
 import ScrollDownButton from '@/components/susbus/ScrollDownButton';
 import { useLanguage } from '@/lib/i18n';
+import { detectInputType } from '@/lib/detectInputType';
 
 const inputTypes = [
   { id: 'url', labelKey: 'tab_url', icon: Globe, placeholderKey: 'ph_url' },
@@ -25,16 +26,6 @@ const inputTypes = [
   { id: 'terms', labelKey: 'tab_terms', icon: Scale, placeholderKey: 'ph_terms' },
   { id: 'document', labelKey: 'tab_doc', icon: FileUp, placeholderKey: 'ph_doc' }
 ];
-
-function autoDetect(content) {
-  const c = content.trim();
-  if (/^https?:\/\//i.test(c) || /^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(c)) return 'url';
-  if (/<\/?(html|head|body|div|script)\b/i.test(c)) return 'html';
-  if (/(function|const|let|import|class|def|public|private|<\?php)/i.test(c)) return 'code';
-  if (/(subject:|from:|reply-to|dear|regards|sincerely)/i.test(c)) return 'email';
-  if (/(terms of (service|use)|terms (and|&) conditions|privacy policy|cookie policy)/i.test(c) && c.length > 400) return 'terms';
-  return 'text';
-}
 
 export default function Home() {
   const navigate = useNavigate();
@@ -47,7 +38,7 @@ export default function Home() {
 
   useEffect(() => {
     if (inputType !== 'document' && content.trim().length > 6) {
-      const detected = autoDetect(content);
+      const detected = detectInputType(content);
       if (detected !== inputType) setInputType(detected);
     }
   }, [content]); // eslint-disable-line
