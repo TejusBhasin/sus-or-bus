@@ -10,6 +10,7 @@
 
 import { cleanTarget, normalizeUrl } from "./url.ts";
 import { safeFetchPage, MAX_HTML_BYTES } from "./fetcher.ts";
+import { detectBotWall, BROWSER_PROFILE } from "./bot-wall.ts";
 import { analyzeStaticDocument } from "./static-analyzer.ts";
 import { analyzeSecurityHeaders } from "./security-headers.ts";
 import { extractPolicyLinks, inspectPolicies } from "./policy-analyzer.ts";
@@ -40,6 +41,111 @@ export async function fetchPage(input) {
   return safeFetchPage(input);
 }
 
+const SEC_HEADER_KEYS = [
+  "content-security-policy",
+  "strict-transport-security",
+  "x-content-type-options",
+  "x-frame-options",
+  "referrer-policy",
+  "permissions-policy",
+  "server"
+];
+
+function pickSecurityHeaders(headers) {
+  const out = {};
+  for (const h of SEC_HEADER_KEYS) {
+    const val = headers && headers[h];
+    if (val) out[h] = Array.isArray(val) ? val.join(", ") : String(val);
+  }
+  return out;
+}
+
+/**
+ * A site whose bot protection never lets the scanner in still gets an honest
+ * report: one finding explaining the wall, and a verdict that covers only what
+ * was actually observable (address, transport, response headers).
+ */
+function buildLimitedScan(page, wall, targetHost) {
+  const vendor = wall.vendor || "the site";
+  const finding = {
+    id: "SEC_BOT_WALL",
+    legacyId: "bot-wall",
+    category: "security",
+    subcategory: "access",
+    title: "Automated Access Blocked",
+    simpleTitle: "The site blocked the checker",
+    summary: `${vendor} bot protection answered this request with a challenge page instead of the page itself, so the page content could not be inspected.`,
+    simpleSummary: "The site's bot protection stopped the scan before it could read the page.",
+    evidence: `HTTP ${page.status} returned ${wall.reason || "a challenge page"}.`,
+    whyItMatters:
+      "A challenge page is not evidence of a scam: many large, reputable sites serve one to automated visitors. It does mean the page content, its scripts and its policies were not reviewed in this scan.",
+    simpleWhy:
+      "Big, legitimate sites do this too, so it is not a warning sign. It only means the page itself was not checked.",
+    recommendation: "Nothing to fix for visitors. Open the site directly, or check it again later.",
+    simpleRecommendation: "Nothing to fix. Open the site yourself, or try again later.",
+    severity: "low",
+    confidence: "high",
+    source: "Network",
+    status: "detected",
+    limitations: "Content-based checks did not run for this scan.",
+    level: "warning",
+    simple: "The site's bot protection stopped the scan before it could read the page.",
+    nerd: `HTTP ${page.status} challenge page (${wall.reason || "unnamed vendor"}).`
+  };
+
+  const { score, verdict, verdictDetails, counts, vectors } = calculateRiskScore([finding], {
+    trackers: []
+  });
+
+  const note = `${vendor} bot protection answered with a challenge page (HTTP ${page.status}), so the page itself could not be read. This verdict covers the address, the connection and the response headers only.`;
+  const aiSynthesis = {
+    badge: "HEURISTIC ENGINE — LIMITED SCAN",
+    headline: `Limited check: ${targetHost} blocked automated access (${score}/100)`,
+    executiveSummary: note,
+    paragraphs: [note],
+    keyTakeaways: [
+      `Access: blocked by ${vendor} bot protection (HTTP ${page.status})`,
+      "Coverage: address, transport and response headers only",
+      "Content, scripts, trackers and policies were not reviewed"
+    ],
+    riskProfile: "LIMITED VISIBILITY",
+    confidenceScore: 30,
+    skepticismCalibration: "Zero-Trust Deterministic Heuristics",
+    actionableRecommendations: []
+  };
+
+  return {
+    site: targetHost,
+    url: page.url,
+    status: page.status,
+    checkedAt: new Date().toISOString(),
+    score,
+    verdict,
+    verdictDetails,
+    counts,
+    vectors,
+    aiSynthesis,
+    findings: [finding],
+    policies: [],
+    termsFindings: [],
+    chain: page.chain || [],
+    headers: pickSecurityHeaders(page.headers),
+    source: "",
+    coverage: {
+      staticHtml: "blocked",
+      securityHeaders: "blocked",
+      redirects: "completed",
+      trackers: "blocked",
+      privacyPolicy: "blocked",
+      termsOfService: "blocked",
+      browserBehavior: "blocked"
+    },
+    botWall: { blocked: true, vendor, status: page.status, reason: wall.reason || "" },
+    kbVersion: metadata.version,
+    analysis: { trackers: [], scripts: {}, forms: {}, iframes: {}, browser: { status: "skipped" } }
+  };
+}
+
 /**
  * Complete scan pipeline coordinating all layers.
  */
@@ -49,7 +155,26 @@ export async function runFullScan(targetInput, options = {}) {
   const targetHost = normalized.hostname;
 
   // Layer B: Secure Network Fetching
-  const page = await safeFetchPage(normalized.href, options);
+  let page = await safeFetchPage(normalized.href, options);
+
+  // Layer B2: bot-wall handling. A challenge page is not the site, so the scan
+  // asks again the way a real browser would; if the wall still holds it scores
+  // only what actually came back instead of judging the interstitial.
+  let wall = detectBotWall(page.status, page.html, page.headers);
+  if (wall.blocked) {
+    try {
+      const retry = await safeFetchPage(normalized.href, { ...options, headers: BROWSER_PROFILE });
+      if (!detectBotWall(retry.status, retry.html, retry.headers).blocked) {
+        page = retry;
+        wall = { blocked: false };
+      }
+    } catch {
+      // Keep the first response; the limited scan below explains the wall.
+    }
+  }
+  if (wall.blocked) {
+    return buildLimitedScan(page, wall, targetHost);
+  }
 
   // Layer C: Static Document Analysis
   const staticResult = analyzeStaticDocument(page.html, targetHost, page.url);

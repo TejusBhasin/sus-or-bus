@@ -17,6 +17,7 @@
 // honesty ("no match does not prove safety", "could not be checked").
 
 import { matchSusKeywords, susKeywordSignal, formatSusMatches, SUS_KEYWORD_COUNT } from './scan/susKeywords.ts';
+import { selectPhrase } from './scan/variations.ts';
 
 const CATEGORY_LIST = ['privacy', 'security', 'trackers', 'content', 'code', 'email', 'reputation'];
 
@@ -1034,19 +1035,36 @@ export function scoreFindings(rawFindings) {
 // the ResultVariation pools, so the same input always reads the same, while
 // different inputs get different wording. It reads like AI; it is a hash.
 
-function stableHash(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
+// Which signals actually fired, so the phrase selector can weigh wording that
+// mentions them instead of picking at random.
+const TAG_HINTS = [
+  ['forms', /password|sign-?in|login|credential|form\b/i],
+  ['transport', /https|tls|encrypt|hsts|transport/i],
+  ['headers', /header|content-security|x-frame|nosniff|mime|framing/i],
+  ['trackers', /tracker|analytics|pixel|cookie|third-party/i],
+  ['code', /script|obfuscat|eval|scrambl|iframe/i],
+  ['reputation', /brand|impersonat|domain|address/i],
+  ['content', /scam|urgency|prize|redirect|wording|copy/i],
+  ['policy', /policy|terms|privacy/i]
+];
 
-function pickPhrase(phrases, category, seed, salt) {
-  const pool = (phrases && phrases[category]) || [];
-  if (pool.length === 0) return null;
-  return pool[stableHash(seed + '|' + category + '|' + salt) % pool.length];
+function buildPhraseContext(points, counts, lead, kind, phrases) {
+  const tags = new Set();
+  for (const p of points || []) {
+    if (p.category) tags.add(String(p.category));
+    const text = `${p.title || ''} ${p.description || ''} ${p.simple_description || ''}`;
+    for (const [tag, re] of TAG_HINTS) if (re.test(text)) tags.add(tag);
+  }
+  return {
+    tags,
+    intensity: counts.bad > 0 ? 3 : counts.warn > 0 ? 2 : 1,
+    kind: kind || 'input',
+    good: counts.good,
+    warn: counts.warn,
+    bad: counts.bad,
+    lead: lead || '',
+    db: phrases || {}
+  };
 }
 
 export function buildSummaries(points, verdict, seed, phrases, kind) {
@@ -1066,36 +1084,51 @@ export function buildSummaries(points, verdict, seed, phrases, kind) {
       .replace(/\{warn\}/g, warn.length)
       .replace(/\{bad\}/g, bad.length);
 
-  const hasPhrases = phrases && Object.keys(phrases).length > 0;
+  const ctx = buildPhraseContext(
+    points,
+    { good: good.length, warn: warn.length, bad: bad.length },
+    lead,
+    subject,
+    phrases
+  );
+
+  // Every slot goes through the fit-scoring selector, and no phrase is used
+  // twice in one report.
+  const used = new Set();
+  const take = (category) => {
+    const picked = selectPhrase(category, ctx, seedStr, used);
+    if (picked) used.add(picked);
+    return picked;
+  };
 
   let summary = '';
   let simpleSummary = '';
 
-  if (hasPhrases) {
+  {
     const parts = [];
-    const opener = pickPhrase(phrases, verdict === 'bus' ? 'bus_lead' : 'sus_lead', seedStr, 'lead');
+    const opener = take(verdict === 'bus' ? 'bus_lead' : 'sus_lead');
     if (opener) parts.push(fill(opener));
     if (good.length > 0) {
-      const g = pickPhrase(phrases, 'good_note', seedStr, 'good');
+      const g = take('good_note');
       if (g) parts.push(fill(g));
     }
     if (warn.length > 0) {
-      const w = pickPhrase(phrases, 'caution_note', seedStr, 'caution');
+      const w = take('caution_note');
       if (w) parts.push(fill(w));
     }
     if (bad.length > 0) {
-      const r = pickPhrase(phrases, 'red_note', seedStr, 'red');
+      const r = take('red_note');
       if (r) parts.push(fill(r));
     }
-    const close = pickPhrase(phrases, verdict === 'bus' ? 'close_bus' : 'close_sus', seedStr, 'close');
+    const close = take(verdict === 'bus' ? 'close_bus' : 'close_sus');
     if (close) parts.push(fill(close));
-    const caveat = pickPhrase(phrases, 'caveat', seedStr, 'caveat');
+    const caveat = take('caveat');
     if (caveat) parts.push(fill(caveat));
     summary = parts.join(' ');
 
-    // Simple mode: a plain two-sentence overview, plus a third only when a safe result still has problems
-    const plain = pickPhrase(phrases, verdict === 'bus' ? 'plain_bus' : 'plain_sus', seedStr, 'plain');
-    const extra = verdict === 'bus' && bad.length > 0 ? pickPhrase(phrases, 'plain_extra', seedStr, 'plain-extra') : null;
+    // Simple mode: a plain overview, plus one more line only when a safe result still has problems
+    const plain = take(verdict === 'bus' ? 'plain_bus' : 'plain_sus');
+    const extra = verdict === 'bus' && bad.length > 0 ? take('plain_extra') : null;
     simpleSummary = [plain ? fill(plain) : '', extra ? fill(extra) : ''].filter(Boolean).join(' ');
   }
 

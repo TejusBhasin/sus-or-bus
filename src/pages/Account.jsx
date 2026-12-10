@@ -55,13 +55,16 @@ export default function Account() {
   // The platform session (Google / Microsoft / Apple, or the owner's email
   // sign-in) becomes the site's account. handToExtension also passes it to the
   // browser extension through the content script on this page.
-  const finishProviderSignIn = async (handToExtension) => {
-    setError('');
-    setFinishing(true);
+  // `silent` is the background check on page load: a visitor who is signed in
+  // to the platform but has no site account yet must not be shown an error
+  // before they have clicked anything.
+  const finishProviderSignIn = async (handToExtension, { silent = false } = {}) => {
+    if (!silent) setError('');
+    if (!silent) setFinishing(true);
     try {
       const account = await linkPlatformAccount();
       if (!account) {
-        setError('Could not finish signing in — please try again.');
+        if (!silent) setError('Could not finish signing in — please try again.');
         return;
       }
       applyAccount(account);
@@ -73,9 +76,9 @@ export default function Account() {
         );
       }
     } catch {
-      setError('Could not finish signing in — please try again.');
+      if (!silent) setError('Could not finish signing in — please try again.');
     } finally {
-      setFinishing(false);
+      if (!silent) setFinishing(false);
     }
   };
 
@@ -119,7 +122,7 @@ export default function Account() {
       .isAuthenticated()
       .then((authed) => (authed ? base44.auth.me() : null))
       .then((user) => {
-        if (user?.email) finishProviderSignIn(false);
+        if (user?.email) finishProviderSignIn(false, { silent: true });
       })
       .catch(() => {});
     return undefined;

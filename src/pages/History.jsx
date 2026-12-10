@@ -91,25 +91,27 @@ export default function History() {
         <p className="mt-1 text-sm text-muted-foreground">
           Every verdict Sus or Bus has saved, newest first — download them all as a CSV to review outside the app.
         </p>
-        <Link
-          to="/dashboard"
-          className="inline-flex items-center gap-1.5 mt-3 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-        >
-          View your threat landscape dashboard →
-        </Link>
+        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <Link
+            to="/dashboard"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+          >
+            View your threat landscape dashboard →
+          </Link>
 
-        <Button
-          onClick={exportCsv}
-          disabled={exporting || !items || items.length === 0}
-          className="mt-4"
-        >
-          {exporting ? (
-            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-          ) : (
-            <Download className="w-4 h-4 mr-2" />
-          )}
-          {exporting ? 'Preparing CSV…' : 'Download all as CSV'}
-        </Button>
+          <Button
+            onClick={exportCsv}
+            disabled={exporting || !items || items.length === 0}
+            className="w-full shrink-0 sm:w-auto"
+          >
+            {exporting ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Download className="w-4 h-4 mr-2" />
+            )}
+            {exporting ? 'Preparing CSV…' : 'Download all as CSV'}
+          </Button>
+        </div>
 
         {items && items.length === 0 && !loading && (
           <p className="mt-8 text-sm text-muted-foreground">

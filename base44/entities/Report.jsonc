@@ -44,6 +44,9 @@
           "title": {
             "type": "string"
           },
+          "simple_title": {
+            "type": "string"
+          },
           "severity": {
             "type": "string",
             "enum": [

@@ -36,7 +36,9 @@ export default function PointCard({ point, mode = 'nerd' }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
-          <h4 className="font-semibold text-foreground text-sm">{point.title}</h4>
+          <h4 className="font-semibold text-foreground text-sm">
+            {mode === 'simple' && point.simple_title ? point.simple_title : point.title}
+          </h4>
           <span className="inline-flex items-center gap-1 text-xs uppercase tracking-wider font-mono text-muted-foreground border border-border rounded px-1.5 py-0.5">
             <CatIcon className="w-3 h-3" />
             {point.category}

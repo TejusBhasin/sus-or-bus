@@ -1,4 +1,5 @@
 import React from 'react';
+import { format } from 'date-fns';
 import RiskVectors from './RiskVectors';
 import KeyObservations from './KeyObservations';
 import ScoreLedger from './ScoreLedger';
@@ -16,14 +17,16 @@ const CHIPS = [
 
 function chip(state) {
   if (state === 'completed') return ['border-emerald-500/40 text-emerald-600 dark:text-emerald-400', '✓', 'completed'];
+  if (state === 'blocked') return ['border-amber-500/40 text-amber-600 dark:text-amber-400', '⛔', 'blocked by the site'];
   if (state === 'not_found' || state === 'unreachable') return ['border-amber-500/40 text-amber-600 dark:text-amber-400', '⚠', state.replace('_', ' ')];
   return ['border-border text-muted-foreground', '○', state || 'unavailable'];
 }
 
 const card = 'rounded-2xl border border-border bg-card/60 p-5';
 
-export default function ScanExtras({ scan, score, verdict }) {
-  const checked = scan.checkedAt ? new Date(scan.checkedAt).toLocaleString() : '';
+export default function ScanExtras({ scan, score, verdict, mode = 'nerd' }) {
+  const checked = scan.checkedAt ? format(new Date(scan.checkedAt), 'MMM d, yyyy • h:mm a') : '';
+  const limited = scan.coverage?.staticHtml === 'blocked';
   return (
     <div className="space-y-6 mb-6">
       <div className={card}>
@@ -35,10 +38,18 @@ export default function ScanExtras({ scan, score, verdict }) {
             return <span key={key} className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${cls}`}>{icon} {label}: {text}</span>;
           })}
         </div>
+        {limited && (
+          <p className="mt-3 text-xs leading-relaxed text-amber-600 dark:text-amber-400">
+            This site refused automated visitors, so its page content could not be read. The verdict rests on the
+            address, the connection and the response headers only.
+          </p>
+        )}
       </div>
       <RiskVectors vectors={scan.vectors} confidence={scan.confidence} />
-      <KeyObservations observations={scan.observations} actions={scan.actions} />
-      {scan.findings?.length > 0 && <ScoreLedger findings={scan.findings} score={score} verdict={verdict} />}
+      <KeyObservations observations={scan.observations} actions={scan.actions} mode={mode} />
+      {scan.findings?.length > 0 && (
+        <ScoreLedger findings={scan.findings} score={score} verdict={verdict} mode={mode} />
+      )}
       <TechnicalDetails headers={scan.headers} chain={scan.chain} />
     </div>
   );

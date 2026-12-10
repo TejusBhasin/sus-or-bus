@@ -3,6 +3,7 @@
 // and emits catalog-backed findings.
 
 import { findings, rules, renderTemplate } from "./knowledge/index.ts";
+import { PLAIN_FINDINGS } from "./knowledge/plain.ts";
 
 const findingCatalog = new Map();
 for (const f of findings.findings) {
@@ -139,6 +140,16 @@ export function evaluateObservationRules(obs, options = {}) {
     const whyItMatters = renderTemplate(findingDef.whyItMattersTemplate, variables, findingDef.placeholders);
     const recommendation = renderTemplate(findingDef.recommendationTemplate, variables, findingDef.placeholders);
 
+    // Plain-language rendering of the same finding, so simple mode never shows
+    // header names or protocol jargon.
+    const plain = PLAIN_FINDINGS[findingDef.id];
+    const renderSimple = (tpl) =>
+      tpl ? renderTemplate(tpl, variables, findingDef.placeholders) : "";
+    const simpleTitle = renderSimple(plain && plain.title);
+    const simpleSummary = renderSimple(plain && plain.summary);
+    const simpleWhy = renderSimple(plain && plain.why);
+    const simpleRecommendation = renderSimple(plain && plain.fix);
+
     let level = "good";
     if (findingDef.severity === "critical" || findingDef.severity === "high") level = "bad";
     else if (findingDef.severity === "medium" || findingDef.severity === "low") level = "warning";
@@ -159,9 +170,15 @@ export function evaluateObservationRules(obs, options = {}) {
       status: "detected",
       limitations: findingDef.limitations,
 
+      // Plain-language variant (simple mode)
+      simpleTitle,
+      simpleSummary,
+      simpleWhy,
+      simpleRecommendation,
+
       // Backward-compatible properties
       level,
-      simple: summary,
+      simple: simpleSummary || summary,
       nerd: evidence,
 
       matchedRuleId: rule.id

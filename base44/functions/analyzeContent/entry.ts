@@ -62,6 +62,16 @@ async function loadVariations(base44) {
   return phrasesCache;
 }
 
+// A site whose bot protection never let the scanner in gets wording that says
+// exactly that, instead of implying its headers or policies were reviewed.
+function blockedSummaries(scan) {
+  const vendor = scan.botWall?.vendor || 'The site';
+  return {
+    summary: `${vendor} bot protection answered this request with a challenge page (HTTP ${scan.status}), so the page content, its scripts and its policies were not reviewed. The verdict covers the address, the connection and the response headers only; a challenge page is not evidence of a scam.`,
+    simpleSummary: `This site blocked our checker before it could read the page. Big, legitimate sites do this too, so it is not a warning sign. It only means the page itself was not checked.`
+  };
+}
+
 const VALID_INPUT_TYPES = ['url', 'html', 'code', 'email', 'text', 'terms', 'document'];
 const TEXTUAL_CONTENT_RE = /text\/|json|csv|markdown|xml/i;
 
@@ -178,16 +188,18 @@ export default async function(req) {
       if (scan) {
         const points = scan.findings.map((f) => ({
           title: f.title,
+          simple_title: f.simpleTitle || '',
           severity: f.level,
           category: f.category,
           description: f.summary,
-          simple_description: f.simple || f.summary
+          simple_description: f.simpleSummary || f.simple || f.summary
         }));
         const verdict = scan.verdict === 'BUS' ? 'bus' : 'sus';
         // checkedAt makes the wording rotate on every scan of the same site
         const seed = 'url:' + url + ':' + scan.findings.map((f) => f.id).join(',') + ':' + scan.checkedAt;
         const phrases = await loadVariations(base44);
-        const summaries = buildSummaries(points, verdict, seed, phrases, 'site');
+        const blocked = scan.coverage?.staticHtml === 'blocked';
+        const summaries = blocked ? blockedSummaries(scan) : buildSummaries(points, verdict, seed, phrases, 'site');
         const trackers = scan.analysis.trackers || [];
         const details = {
           ...emptyDetails(),
@@ -211,26 +223,31 @@ export default async function(req) {
         const ids = new Set(scan.findings.map((f) => f.id));
         const isHttps = scan.url.startsWith('https:');
         const noPolicy = ids.has('POL_POLICY_NONE_FOUND');
-        const observations = [
+        const observations = blocked
+          ? [
+              { label: 'Access', tone: 'warning', text: `${scan.botWall?.vendor || 'The site'} bot protection blocked automated access, so the page content was not reviewed`, simpleText: 'The site blocked the checker, so the page itself was not looked at.' },
+              { label: 'Guidance', tone: verdict === 'bus' ? 'good' : 'bad', text: summaries.summary, simpleText: summaries.simpleSummary }
+            ]
+          : [
           !isHttps
-            ? { label: 'Transport', tone: 'bad', text: 'Connection is unencrypted HTTP; traffic can be read or altered in transit' }
+            ? { label: 'Transport', tone: 'bad', text: 'Connection is unencrypted HTTP; traffic can be read or altered in transit', simpleText: 'The connection is not encrypted, so others on the network could read what you send.' }
             : ids.has('SEC_HEADER_HSTS_STRONG')
-              ? { label: 'Transport', tone: 'good', text: 'TLS encryption strictly enforced with long-duration HSTS' }
-              : { label: 'Transport', tone: 'warning', text: 'TLS encryption active, but HSTS is not strictly enforced' },
+              ? { label: 'Transport', tone: 'good', text: 'TLS encryption strictly enforced with long-duration HSTS', simpleText: 'The connection is encrypted, and the site insists on staying encrypted.' }
+              : { label: 'Transport', tone: 'warning', text: 'TLS encryption active, but HSTS is not strictly enforced', simpleText: 'The connection is encrypted, but the site does not insist on it every time.' },
           ids.has('SEC_FORM_PASSWORD_CROSS_ORIGIN')
-            ? { label: 'Forms & Input', tone: 'bad', text: 'Password fields submit credentials to a different origin' }
+            ? { label: 'Forms & Input', tone: 'bad', text: 'Password fields submit credentials to a different origin', simpleText: 'The password box sends what you type to a different website.' }
             : ids.has('SEC_FORM_PASSWORD_DETECTED')
-              ? { label: 'Forms & Input', tone: 'warning', text: 'Password input fields present; they submit to the same origin' }
-              : { label: 'Forms & Input', tone: 'good', text: 'No credential or password input fields detected on page' },
+              ? { label: 'Forms & Input', tone: 'warning', text: 'Password input fields present; they submit to the same origin', simpleText: 'There is a password box, and it sends only to this site.' }
+              : { label: 'Forms & Input', tone: 'good', text: 'No credential or password input fields detected on page', simpleText: 'The page does not ask for a password.' },
           trackers.length === 0
-            ? { label: 'Telemetry', tone: 'good', text: 'Zero third-party trackers or advertising beacons detected' }
-            : { label: 'Telemetry', tone: 'warning', text: `${trackers.length} third-party tracker${trackers.length === 1 ? '' : 's'} or analytics service${trackers.length === 1 ? '' : 's'} detected` },
+            ? { label: 'Telemetry', tone: 'good', text: 'Zero third-party trackers or advertising beacons detected', simpleText: 'Nothing on the page watches you for another company.' }
+            : { label: 'Telemetry', tone: 'warning', text: `${trackers.length} third-party tracker${trackers.length === 1 ? '' : 's'} or analytics service${trackers.length === 1 ? '' : 's'} detected`, simpleText: `${trackers.length} outside compan${trackers.length === 1 ? 'y watches' : 'ies watch'} what visitors do here.` },
           noPolicy
-            ? { label: 'Governance', tone: 'warning', text: 'No privacy policy or terms of service documentation found' }
+            ? { label: 'Governance', tone: 'warning', text: 'No privacy policy or terms of service documentation found', simpleText: 'There are no rules or privacy pages to read.' }
             : ids.has('POL_TRACKER_DISCLOSURE_GAP')
-              ? { label: 'Governance', tone: 'warning', text: 'Privacy documentation does not disclose the trackers found on the page' }
-              : { label: 'Governance', tone: 'good', text: 'Privacy and terms documentation found and reachable' },
-          { label: 'Guidance', tone: verdict === 'bus' ? 'good' : 'bad', text: summaries.simpleSummary }
+              ? { label: 'Governance', tone: 'warning', text: 'Privacy documentation does not disclose the trackers found on the page', simpleText: 'It tracks visitors, but its privacy notice does not say so.' }
+              : { label: 'Governance', tone: 'good', text: 'Privacy and terms documentation found and reachable', simpleText: 'Its rules and privacy notice are published and readable.' },
+          { label: 'Guidance', tone: verdict === 'bus' ? 'good' : 'bad', text: summaries.summary, simpleText: summaries.simpleSummary }
         ];
         const policyNote = noPolicy
           ? 'No terms or privacy links detected on the page.'
@@ -245,6 +262,7 @@ export default async function(req) {
           counts: scan.counts,
           vectors: scan.vectors,
           coverage: scan.coverage,
+          botWall: scan.botWall || null,
           confidence: syn.confidenceScore,
           actions: syn.actionableRecommendations,
           guidance: scan.verdictDetails.summary,
@@ -261,12 +279,16 @@ export default async function(req) {
           trackers: details.trackers,
           findings: scan.findings.map((f) => ({
             title: f.title,
+            simpleTitle: f.simpleTitle || '',
             level: f.level,
             category: f.category,
             summary: f.summary,
+            simpleSummary: f.simpleSummary || '',
             evidence: f.evidence || '',
             whyItMatters: f.whyItMatters || '',
+            simpleWhy: f.simpleWhy || '',
             recommendation: f.recommendation || '',
+            simpleRecommendation: f.simpleRecommendation || '',
             source: f.source || '',
             impact: f.impact || 0
           }))

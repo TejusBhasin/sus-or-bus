@@ -2,7 +2,7 @@ import React from 'react';
 import FindingCard from './FindingCard';
 import { buildLedger } from '@/lib/scoreLedger';
 
-export default function ScoreLedger({ findings, score, verdict }) {
+export default function ScoreLedger({ findings, score, verdict, mode = 'nerd' }) {
   const { baseline, rows, final, gained, lost } = buildLedger(findings, score);
   return (
     <div className="space-y-3">
@@ -16,8 +16,12 @@ export default function ScoreLedger({ findings, score, verdict }) {
         </div>
       </div>
       {rows.map((f, i) => (
-        <FindingCard key={i} level={f.level} category={f.category} title={f.title} summary={f.summary} delta={f.delta} running={f.running}
-          evidence={f.evidence} whyItMatters={f.whyItMatters} recommendation={f.recommendation} source={f.source} />
+        <FindingCard key={i} level={f.level} category={f.category} mode={mode}
+          title={f.title} simpleTitle={f.simpleTitle}
+          summary={f.summary} simpleSummary={f.simpleSummary}
+          delta={f.delta} running={f.running}
+          evidence={f.evidence} whyItMatters={f.whyItMatters} simpleWhy={f.simpleWhy}
+          recommendation={f.recommendation} simpleRecommendation={f.simpleRecommendation} source={f.source} />
       ))}
     </div>
   );

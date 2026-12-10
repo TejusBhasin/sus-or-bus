@@ -57,9 +57,15 @@ export function normalizeAndDeduplicateFindings(rawFindings = []) {
       status: f.status || "detected",
       limitations: f.limitations || canonical?.limitations || "",
 
+      // Plain-language variant, kept from the knowledge base render
+      simpleTitle: f.simpleTitle || "",
+      simpleSummary: f.simpleSummary || "",
+      simpleWhy: f.simpleWhy || "",
+      simpleRecommendation: f.simpleRecommendation || "",
+
       // Backward-compatible properties for frontend
       level,
-      simple: f.simple || f.summary || "",
+      simple: f.simpleSummary || f.simple || f.summary || "",
       nerd: f.nerd || f.evidence || ""
     };
 

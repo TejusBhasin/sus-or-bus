@@ -193,7 +193,7 @@ export default function Report() {
     bad: points.filter((p) => p.severity === 'bad').length
   };
   const scoreLabel = report.score >= 75 ? t('safe') : report.score >= 50 ? t('caution') : t('dangerous');
-  const created = report.created_date ? format(new Date(report.created_date), 'MMM d, yyyy • HH:mm') : '';
+  const created = report.created_date ? format(new Date(report.created_date), 'MMM d, yyyy • h:mm a') : '';
 
   return (
     <div className="min-h-screen bg-background text-foreground relative flex flex-col pt-safe">
@@ -314,7 +314,9 @@ export default function Report() {
           </div>
         </div>
 
-        {report.scan && <ScanExtras scan={report.scan} score={report.score} verdict={report.verdict} />}
+        {report.scan && (
+          <ScanExtras scan={report.scan} score={report.score} verdict={report.verdict} mode={nerdMode} />
+        )}
 
         {/* Safer alternatives for SUS websites */}
         {report.input_type === 'url' && report.url && !isBus && (

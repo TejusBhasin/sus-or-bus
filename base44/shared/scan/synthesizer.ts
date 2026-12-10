@@ -113,33 +113,35 @@ export function generateAiSynthesis(context = {}) {
   ];
 
   // Actionable Technical Recommendations
+  // Each action carries a plain-language twin so simple mode never shows
+  // header names or jargon to a non-technical visitor.
   const actionableRecommendations = [];
   if (!isHttps) {
-    actionableRecommendations.push({ action: "Migrate entire site transport to HTTPS with TLS 1.3", points: "+33 pts", priority: "critical" });
+    actionableRecommendations.push({ action: "Migrate entire site transport to HTTPS with TLS 1.3", simpleAction: "Put the whole site on a secure (HTTPS) connection.", points: "+33 pts", priority: "critical" });
   }
   if (hasCrossOriginPassword) {
-    actionableRecommendations.push({ action: "Refactor login forms to submit exclusively to the same verified origin", points: "+47 pts", priority: "critical" });
+    actionableRecommendations.push({ action: "Refactor login forms to submit exclusively to the same verified origin", simpleAction: "Send the login form only to your own website.", points: "+47 pts", priority: "critical" });
   }
   if (hasObfuscation) {
-    actionableRecommendations.push({ action: "Eliminate dynamic eval/unpackers and compile scripts cleanly", points: "+37 pts", priority: "critical" });
+    actionableRecommendations.push({ action: "Eliminate dynamic eval/unpackers and compile scripts cleanly", simpleAction: "Remove the scrambled code that rebuilds itself at runtime.", points: "+37 pts", priority: "critical" });
   }
   if (!hasStrongHsts && isHttps) {
-    actionableRecommendations.push({ action: "Enable Strict-Transport-Security (max-age >= 31536000; preload)", points: "+9 pts", priority: "high" });
+    actionableRecommendations.push({ action: "Enable Strict-Transport-Security (max-age >= 31536000; preload)", simpleAction: "Tell browsers to always use the secure version of the site.", points: "+9 pts", priority: "high" });
   }
   if (!hasCsp) {
-    actionableRecommendations.push({ action: "Deploy Content-Security-Policy with strict script-src and frame-ancestors", points: "+7 pts", priority: "medium" });
+    actionableRecommendations.push({ action: "Deploy Content-Security-Policy with strict script-src and frame-ancestors", simpleAction: "Add rules that limit which code the page may load.", points: "+7 pts", priority: "medium" });
   }
   if (hasTrackerGap) {
-    actionableRecommendations.push({ action: "Update Privacy Policy to explicitly disclose third-party analytics partners", points: "+8 pts", priority: "medium" });
+    actionableRecommendations.push({ action: "Update Privacy Policy to explicitly disclose third-party analytics partners", simpleAction: "Name the tracking companies in the privacy notice.", points: "+8 pts", priority: "medium" });
   }
   if (hasNoPolicy) {
-    actionableRecommendations.push({ action: "Publish formal Privacy Policy and Terms of Service documents", points: "+14 pts", priority: "high" });
+    actionableRecommendations.push({ action: "Publish formal Privacy Policy and Terms of Service documents", simpleAction: "Publish a privacy notice and a terms page.", points: "+14 pts", priority: "high" });
   }
   if (hasThirdPartyIframes) {
-    actionableRecommendations.push({ action: "Apply sandbox attributes to third-party iframe embeds", points: "+6 pts", priority: "low" });
+    actionableRecommendations.push({ action: "Apply sandbox attributes to third-party iframe embeds", simpleAction: "Lock down the outside embeds so they cannot run freely.", points: "+6 pts", priority: "low" });
   }
   if (hasBannerDisclosure) {
-    actionableRecommendations.push({ action: "Strip detailed web server version banners from HTTP headers", points: "+3 pts", priority: "low" });
+    actionableRecommendations.push({ action: "Strip detailed web server version banners from HTTP headers", simpleAction: "Hide the exact software version the server reports.", points: "+3 pts", priority: "low" });
   }
 
   // Calculate Verification Confidence

@@ -36,7 +36,9 @@ async function requestSingle(parsedUrl, pinnedAddress, options = {}) {
         signal: controller.signal,
         headers: {
           "User-Agent": "SusOrBus-Scanner/2.0 (+https://github.com/TejusBhasin/SusOrBus)",
-          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.5"
+          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.5",
+          // A second attempt can hand over a full browser profile (bot-wall retry).
+          ...(options.headers || {})
         }
       });
     } catch (err) {
@@ -109,7 +111,7 @@ export async function safeFetchPage(inputUrl, options = {}) {
     const pinnedAddress = records[0];
 
     // Fetch the single page
-    const result = await requestSingle(normalized.url, pinnedAddress, { timeoutMs });
+    const result = await requestSingle(normalized.url, pinnedAddress, { timeoutMs, headers: options.headers });
 
     // Handle redirects (301, 302, 303, 307, 308)
     if ([301, 302, 303, 307, 308].includes(result.status) && result.location) {

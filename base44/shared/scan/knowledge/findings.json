@@ -13,9 +13,14 @@
       "summaryTemplate": "Traffic between your browser and this server is encrypted over TLS.",
       "evidenceTemplate": "The final page URL is served over HTTPS ({finalUrl}).",
       "whyItMattersTemplate": "Encryption prevents network eavesdroppers from intercepting your data or tampering with page content in transit.",
+      "simpleTitleTemplate": "Your connection is encrypted",
+      "simpleSummaryTemplate": "What you send to this site is scrambled, so others cannot read it on the way.",
+      "simpleWhyTemplate": "Scrambling stops someone on the same Wi-Fi from reading or changing what you send.",
       "recommendationTemplate": "Note that while HTTPS encrypts traffic, it does not verify whether the site's content or business is trustworthy.",
       "limitations": "TLS encrypts transport but does not validate operator trustworthiness.",
-      "placeholders": { "finalUrl": "string" }
+      "placeholders": {
+        "finalUrl": "string"
+      }
     },
     {
       "id": "SEC_TRANSPORT_HTTP_INSECURE",
@@ -29,9 +34,15 @@
       "summaryTemplate": "This site communicates over plain, unencrypted HTTP.",
       "evidenceTemplate": "The final page URL is unencrypted ({finalUrl}).",
       "whyItMattersTemplate": "Any information sent or received can be intercepted, read, or modified by anyone on the local network or internet path.",
+      "simpleTitleTemplate": "Your connection is not encrypted",
+      "simpleSummaryTemplate": "Anything you type on this site travels in plain text.",
+      "simpleWhyTemplate": "Anyone sharing the network can read or change it, so never enter a password or card number here.",
+      "simpleRecommendationTemplate": "Site owner: switch the whole site to HTTPS.",
       "recommendationTemplate": "Avoid submitting credentials, personal details, or payment info on this site.",
       "limitations": "Observed via primary HTTP request.",
-      "placeholders": { "finalUrl": "string" }
+      "placeholders": {
+        "finalUrl": "string"
+      }
     },
     {
       "id": "SEC_FORM_PASSWORD_CROSS_ORIGIN",
@@ -45,9 +56,16 @@
       "summaryTemplate": "A password input is submitted to an insecure destination or different domain.",
       "evidenceTemplate": "Form action '{action}' targets {destinationDetail}.",
       "whyItMattersTemplate": "Sending passwords over unencrypted HTTP or to third-party domains is a hallmark of credential harvesting and phishing.",
+      "simpleTitleTemplate": "The password box sends your password somewhere else",
+      "simpleSummaryTemplate": "This page asks for a password, then sends it to a different website.",
+      "simpleWhyTemplate": "That is how stolen logins are collected, so do not sign in here.",
+      "simpleRecommendationTemplate": "Site owner: send the login form only to your own domain.",
       "recommendationTemplate": "Do not enter your credentials or account information on this page.",
       "limitations": "Detected by parsing static form elements and action URLs.",
-      "placeholders": { "action": "string", "destinationDetail": "string" }
+      "placeholders": {
+        "action": "string",
+        "destinationDetail": "string"
+      }
     },
     {
       "id": "SEC_FORM_PASSWORD_DETECTED",
@@ -61,6 +79,10 @@
       "summaryTemplate": "This page contains a password input field.",
       "evidenceTemplate": "Found <input type=\"password\"> in page HTML.",
       "whyItMattersTemplate": "Legitimate login pages ask for passwords, but cloned phishing sites do too. Verify you are on the authentic domain.",
+      "simpleTitleTemplate": "This page has a password box",
+      "simpleSummaryTemplate": "There is a sign-in field on the page.",
+      "simpleWhyTemplate": "Real sites have them, and so do convincing fakes, so check the address is the real one.",
+      "simpleRecommendationTemplate": "Check the address is exactly the site you expect before typing a password.",
       "recommendationTemplate": "Confirm the domain in your browser's address bar matches the exact service you intend to log into.",
       "limitations": "Presence of a password field is normal on authentic login pages.",
       "placeholders": {}
@@ -77,6 +99,9 @@
       "summaryTemplate": "No password input fields were detected in the page HTML.",
       "evidenceTemplate": "No <input type=\"password\"> tags found in static HTML.",
       "whyItMattersTemplate": "The page does not appear to solicit user account passwords.",
+      "simpleTitleTemplate": "No password box found",
+      "simpleSummaryTemplate": "Nothing on the page asks you to log in.",
+      "simpleWhyTemplate": "With no login field, there is less chance of your account details being taken.",
       "recommendationTemplate": "None required.",
       "limitations": "Dynamically rendered login forms injected by JavaScript post-load may not appear in initial static HTML.",
       "placeholders": {}
@@ -93,9 +118,15 @@
       "summaryTemplate": "The page initiates an automatic redirect via an HTML meta tag.",
       "evidenceTemplate": "Detected <meta http-equiv=\"refresh\" content=\"{content}\">.",
       "whyItMattersTemplate": "Meta-refresh tags are frequently used in phishing landing pages to rapidly bounce users to credential harvest pages.",
+      "simpleTitleTemplate": "The page jumps you elsewhere on its own",
+      "simpleSummaryTemplate": "This page sends you to another address without you clicking anything.",
+      "simpleWhyTemplate": "Scam pages use that to rush you onto a fake login page.",
+      "simpleRecommendationTemplate": "Site owner: replace the automatic jump with a normal link.",
       "recommendationTemplate": "Ensure the redirect destination is legitimate and expected.",
       "limitations": "Some legacy content sites use meta refresh for legitimate site migrations.",
-      "placeholders": { "content": "string" }
+      "placeholders": {
+        "content": "string"
+      }
     },
     {
       "id": "SEC_HEADER_HSTS_STRONG",
@@ -109,9 +140,14 @@
       "summaryTemplate": "The site instructs browsers to only connect over HTTPS in the future.",
       "evidenceTemplate": "Strict-Transport-Security: {hstsValue}.",
       "whyItMattersTemplate": "HSTS protects users against SSL-stripping and man-in-the-middle downgrade attacks.",
+      "simpleTitleTemplate": "The site insists on a secure connection",
+      "simpleSummaryTemplate": "It tells browsers to always use the encrypted version of the site.",
+      "simpleWhyTemplate": "It keeps you on the safe version even if someone tries to downgrade it.",
       "recommendationTemplate": "Maintain HSTS configuration with includeSubDomains and preload.",
       "limitations": "Only active after initial browser visit establishes the trust pin.",
-      "placeholders": { "hstsValue": "string" }
+      "placeholders": {
+        "hstsValue": "string"
+      }
     },
     {
       "id": "SEC_HEADER_HSTS_SHORT",
@@ -125,9 +161,15 @@
       "summaryTemplate": "HSTS is present but has a short duration.",
       "evidenceTemplate": "Strict-Transport-Security max-age is only {maxAge} seconds.",
       "whyItMattersTemplate": "Short max-age durations reduce long-term protection against connection downgrades.",
+      "simpleTitleTemplate": "The site's secure-connection rule expires quickly",
+      "simpleSummaryTemplate": "The setting that forces encryption is set to run out soon.",
+      "simpleWhyTemplate": "A short rule leaves more chances for an old, insecure connection to be used.",
+      "simpleRecommendationTemplate": "Site owner: make the secure-connection rule last at least a year.",
       "recommendationTemplate": "Consider extending HSTS max-age to at least 1 year (31,536,000 seconds).",
       "limitations": "Sites in testing phase often use short max-age periods temporarily.",
-      "placeholders": { "maxAge": "integer" }
+      "placeholders": {
+        "maxAge": "integer"
+      }
     },
     {
       "id": "SEC_HEADER_HSTS_MISSING",
@@ -141,6 +183,10 @@
       "summaryTemplate": "The server does not send a Strict-Transport-Security header.",
       "evidenceTemplate": "No Strict-Transport-Security header found in HTTP response.",
       "whyItMattersTemplate": "Without HSTS, initial visits could be vulnerable to SSL-stripping on hostile networks (e.g. public Wi-Fi).",
+      "simpleTitleTemplate": "The site does not insist on a secure connection",
+      "simpleSummaryTemplate": "Browsers are not told to always use the encrypted version.",
+      "simpleWhyTemplate": "On public Wi-Fi, a first visit could be intercepted.",
+      "simpleRecommendationTemplate": "Site owner: send a Strict-Transport-Security header.",
       "recommendationTemplate": "Enable HSTS on the origin web server.",
       "limitations": "Applicable only to sites served over HTTPS.",
       "placeholders": {}
@@ -157,9 +203,14 @@
       "summaryTemplate": "The site defines a Content Security Policy restricting resource execution.",
       "evidenceTemplate": "Content-Security-Policy: {policySnippet}.",
       "whyItMattersTemplate": "CSP helps prevent Cross-Site Scripting (XSS), malicious script injection, and clickjacking.",
+      "simpleTitleTemplate": "The site limits what its pages can run",
+      "simpleSummaryTemplate": "It has rules about which code is allowed to load.",
+      "simpleWhyTemplate": "That makes it harder for injected code to steal anything.",
       "recommendationTemplate": "Maintain strict CSP directives without 'unsafe-inline' or 'unsafe-eval' where possible.",
       "limitations": "A CSP with permissive directives may still allow certain script injections.",
-      "placeholders": { "policySnippet": "string" }
+      "placeholders": {
+        "policySnippet": "string"
+      }
     },
     {
       "id": "SEC_HEADER_CSP_MISSING",
@@ -173,6 +224,10 @@
       "summaryTemplate": "No Content-Security-Policy header was sent by the server.",
       "evidenceTemplate": "Content-Security-Policy header absent.",
       "whyItMattersTemplate": "A CSP provides defense-in-depth against code injection and unauthorized framing.",
+      "simpleTitleTemplate": "The site has no rule limiting what runs",
+      "simpleSummaryTemplate": "Nothing restricts which code its pages are allowed to load.",
+      "simpleWhyTemplate": "Without that rule, injected code is easier to slip in.",
+      "simpleRecommendationTemplate": "Site owner: add a Content-Security-Policy header.",
       "recommendationTemplate": "Deploy a Content-Security-Policy header.",
       "limitations": "Absence of CSP does not mean the site is compromised; it reflects absence of a defense-in-depth layer.",
       "placeholders": {}
@@ -189,9 +244,14 @@
       "summaryTemplate": "X-Content-Type-Options is set to 'nosniff'.",
       "evidenceTemplate": "X-Content-Type-Options: {headerValue}.",
       "whyItMattersTemplate": "Prevents browsers from MIME-sniffing a response away from the declared content-type, blocking script execution disguised as images or text.",
+      "simpleTitleTemplate": "The site stops files pretending to be other files",
+      "simpleSummaryTemplate": "Browsers are told not to guess a file's type.",
+      "simpleWhyTemplate": "That blocks a disguised script from being run as if it were a picture.",
       "recommendationTemplate": "Properly configured.",
       "limitations": "Enforced by conforming modern browsers.",
-      "placeholders": { "headerValue": "string" }
+      "placeholders": {
+        "headerValue": "string"
+      }
     },
     {
       "id": "SEC_HEADER_FRAMING_PROTECTED",
@@ -205,9 +265,14 @@
       "summaryTemplate": "The site controls whether it can be embedded inside iframes on other domains.",
       "evidenceTemplate": "Framing restricted via {mechanism}.",
       "whyItMattersTemplate": "Prevents clickjacking attacks where a malicious site disguises the page inside an invisible frame.",
+      "simpleTitleTemplate": "The site blocks being hidden inside another site",
+      "simpleSummaryTemplate": "It controls whether other sites can show it inside an invisible frame.",
+      "simpleWhyTemplate": "That stops a trick where you think you are clicking one thing but hit another.",
       "recommendationTemplate": "Framing defense properly active.",
       "limitations": "Verified on primary HTML response.",
-      "placeholders": { "mechanism": "string" }
+      "placeholders": {
+        "mechanism": "string"
+      }
     },
     {
       "id": "SEC_HEADER_VERSION_DISCLOSED",
@@ -221,11 +286,16 @@
       "summaryTemplate": "Server banners disclose exact software version numbers.",
       "evidenceTemplate": "Server banner: {banner}.",
       "whyItMattersTemplate": "Broadcasting exact software versions helps automated scanners look for known software vulnerabilities.",
+      "simpleTitleTemplate": "The site reveals which software it runs",
+      "simpleSummaryTemplate": "Its replies name the exact version of the software behind it.",
+      "simpleWhyTemplate": "Version numbers help attackers look up known weaknesses.",
+      "simpleRecommendationTemplate": "Site owner: hide the exact software version.",
       "recommendationTemplate": "Suppress granular version numbers in Server and X-Powered-By response headers.",
       "limitations": "Information disclosure only; does not prove an exploitable vulnerability exists.",
-      "placeholders": { "banner": "string" }
+      "placeholders": {
+        "banner": "string"
+      }
     },
-
     {
       "id": "CODE_SCRIPTS_MINIMAL",
       "legacyId": "scripts-minimal",
@@ -238,6 +308,9 @@
       "summaryTemplate": "Zero script tags were detected in the static HTML.",
       "evidenceTemplate": "0 script elements found in fetched document.",
       "whyItMattersTemplate": "Fewer scripts reduce client-side attack surface and third-party tracking.",
+      "simpleTitleTemplate": "Almost no code runs on the page",
+      "simpleSummaryTemplate": "The page loads no outside scripts at all.",
+      "simpleWhyTemplate": "Fewer scripts means less that can go wrong.",
       "recommendationTemplate": "None required.",
       "limitations": "Static inspection only; external scripts could be loaded if page were dynamically rendered by a service worker.",
       "placeholders": {}
@@ -254,9 +327,16 @@
       "summaryTemplate": "The page loads {scriptCount} external scripts from {originCount} distinct domains.",
       "evidenceTemplate": "{scriptCount} external scripts across {originCount} domain(s).",
       "whyItMattersTemplate": "Loading many external scripts increases supply chain risk, dependency on third parties, and tracking.",
+      "simpleTitleTemplate": "The page pulls in a lot of outside code",
+      "simpleSummaryTemplate": "It loads {scriptCount} scripts from {originCount} different companies.",
+      "simpleWhyTemplate": "Every outside script is another company that could change what the page does.",
+      "simpleRecommendationTemplate": "Site owner: load fewer outside scripts.",
       "recommendationTemplate": "Review whether all included third-party scripts are essential.",
       "limitations": "Complex single-page applications naturally use more scripts than simple static blogs.",
-      "placeholders": { "scriptCount": "integer", "originCount": "integer" }
+      "placeholders": {
+        "scriptCount": "integer",
+        "originCount": "integer"
+      }
     },
     {
       "id": "CODE_OBFUSCATION_DYNAMIC",
@@ -270,9 +350,15 @@
       "summaryTemplate": "Detected dynamic code execution combined with string decoders (e.g. eval + atob/unescape).",
       "evidenceTemplate": "Matched unpacker pattern: {patternDetail}.",
       "whyItMattersTemplate": "Malicious payloads frequently use runtime evaluation decoders to bypass static inspection.",
+      "simpleTitleTemplate": "Hidden code that rebuilds itself",
+      "simpleSummaryTemplate": "The page contains scrambled code that builds and runs more code.",
+      "simpleWhyTemplate": "That is a common way to hide something harmful from a checker.",
+      "simpleRecommendationTemplate": "Do not interact with the page; the hidden code cannot be reviewed.",
       "recommendationTemplate": "Exercise extreme caution before executing scripts from this page.",
       "limitations": "Some legitimate legacy packaging tools and copy-protection tools use unpackers.",
-      "placeholders": { "patternDetail": "string" }
+      "placeholders": {
+        "patternDetail": "string"
+      }
     },
     {
       "id": "CODE_IFRAMES_THIRD_PARTY",
@@ -286,9 +372,16 @@
       "summaryTemplate": "The page embeds {frameCount} iframe(s) from external origins.",
       "evidenceTemplate": "External iframe domains: {domains}.",
       "whyItMattersTemplate": "Iframes can render external content. When unsandboxed, they may execute cross-domain widgets or ads.",
+      "simpleTitleTemplate": "The page shows content from other sites",
+      "simpleSummaryTemplate": "It displays {frameCount} window(s) from outside companies.",
+      "simpleWhyTemplate": "Those windows can run their own code, including ads or widgets you did not expect.",
+      "simpleRecommendationTemplate": "Site owner: lock down the outside embeds with sandbox rules.",
       "recommendationTemplate": "Ensure embedded third-party sources are trusted.",
       "limitations": "Third-party iframes are commonly used for benign widgets (YouTube, Google Maps).",
-      "placeholders": { "frameCount": "integer", "domains": "string" }
+      "placeholders": {
+        "frameCount": "integer",
+        "domains": "string"
+      }
     },
     {
       "id": "CODE_BROWSER_CONSOLE_ERRORS",
@@ -302,11 +395,16 @@
       "summaryTemplate": "The page threw multiple unhandled JavaScript errors during loading.",
       "evidenceTemplate": "Browser runtime observed {errorCount} unhandled client script errors.",
       "whyItMattersTemplate": "Excessive client errors may indicate broken scripts or compatibility bugs.",
+      "simpleTitleTemplate": "Parts of the page fail to load",
+      "simpleSummaryTemplate": "Several scripts broke while the page was opening.",
+      "simpleWhyTemplate": "Broken code can be a sign of a rushed or copied site, though it is often harmless.",
+      "simpleRecommendationTemplate": "Site owner: fix the scripts that fail to load.",
       "recommendationTemplate": "Inspect browser console logs.",
       "limitations": "Collected during passive headless navigation.",
-      "placeholders": { "errorCount": "integer" }
+      "placeholders": {
+        "errorCount": "integer"
+      }
     },
-
     {
       "id": "REP_DOMAIN_IP_LITERAL",
       "legacyId": "domain-ip-literal",
@@ -319,9 +417,15 @@
       "summaryTemplate": "The site is addressed directly via a numeric IP address rather than a registered domain name.",
       "evidenceTemplate": "Target host is bare IP address: {host}.",
       "whyItMattersTemplate": "Legitimate websites almost always use registered domain names. IP URLs are frequently used in targeted attacks to evade domain reputation filters.",
+      "simpleTitleTemplate": "The address is a set of numbers",
+      "simpleSummaryTemplate": "The site is reached by a number, not a real name.",
+      "simpleWhyTemplate": "Real services use names, so number addresses are often used to dodge blocklists.",
+      "simpleRecommendationTemplate": "Leave the page rather than entering any personal details.",
       "recommendationTemplate": "Avoid submitting personal information to direct IP addresses.",
       "limitations": "Some developer tools and internal staging servers use IP literals.",
-      "placeholders": { "host": "string" }
+      "placeholders": {
+        "host": "string"
+      }
     },
     {
       "id": "REP_DOMAIN_UNUSUAL_STRUCTURE",
@@ -335,9 +439,15 @@
       "summaryTemplate": "The domain name exhibits patterns common in algorithmically generated domains.",
       "evidenceTemplate": "Characteristics: {detail}.",
       "whyItMattersTemplate": "Spammers and phishing campaigns often register bulk disposable domains with multiple hyphens or free TLDs.",
+      "simpleTitleTemplate": "The name looks machine-made",
+      "simpleSummaryTemplate": "The address follows a pattern that bulk scammers use.",
+      "simpleWhyTemplate": "Disposable names like this are cheap to register and easy to throw away.",
+      "simpleRecommendationTemplate": "Nothing to fix; just stay careful.",
       "recommendationTemplate": "Verify the domain carefully against the official company name.",
       "limitations": "Heuristic observation; legitimate businesses occasionally use long hyphenated domains.",
-      "placeholders": { "detail": "string" }
+      "placeholders": {
+        "detail": "string"
+      }
     },
     {
       "id": "REP_DOMAIN_NORMAL",
@@ -351,9 +461,14 @@
       "summaryTemplate": "The domain uses a standard top-level domain and natural length.",
       "evidenceTemplate": "Host '{host}' exhibits standard naming structure.",
       "whyItMattersTemplate": "Domain structure conforms to typical human-selected naming conventions.",
+      "simpleTitleTemplate": "The address looks normal",
+      "simpleSummaryTemplate": "It uses a common ending and a natural name.",
+      "simpleWhyTemplate": "Nothing about the name itself looks thrown together.",
       "recommendationTemplate": "None required.",
       "limitations": "Domain name appearance alone does not guarantee operator integrity.",
-      "placeholders": { "host": "string" }
+      "placeholders": {
+        "host": "string"
+      }
     },
     {
       "id": "REP_BRAND_IMPERSONATION",
@@ -367,11 +482,17 @@
       "summaryTemplate": "The domain name contains the well-known brand '{brand}' but is not registered to the official provider.",
       "evidenceTemplate": "Hostname '{hostname}' embeds brand keyword '{brand}'.",
       "whyItMattersTemplate": "Phishing sites frequently embed authentic brand names into third-party subdomains or hyphenated domains to deceive users.",
+      "simpleTitleTemplate": "The name borrows a famous brand",
+      "simpleSummaryTemplate": "The address contains '{brand}' but is not run by that company.",
+      "simpleWhyTemplate": "That is the usual way a fake login page earns trust.",
+      "simpleRecommendationTemplate": "Do not log in here; go to the brand's site directly.",
       "recommendationTemplate": "Confirm you are navigating to the official, verified web portal.",
       "limitations": "Heuristic match based on brand catalog.",
-      "placeholders": { "brand": "string", "hostname": "string" }
+      "placeholders": {
+        "brand": "string",
+        "hostname": "string"
+      }
     },
-
     {
       "id": "CONTENT_SCAM_URGENCY",
       "legacyId": "content-scam-urgency-language",
@@ -384,9 +505,15 @@
       "summaryTemplate": "The page text uses urgent pressure tactics or prize promises typical of scams.",
       "evidenceTemplate": "Matched phrases: {phrases}.",
       "whyItMattersTemplate": "Scams frequently manufacture artificial urgency or promise unrealistic rewards to induce hasty user action.",
+      "simpleTitleTemplate": "The wording pressures you to act",
+      "simpleSummaryTemplate": "The page uses urgent or prize-style language.",
+      "simpleWhyTemplate": "Pressure and free-money promises are the oldest scam script there is.",
+      "simpleRecommendationTemplate": "Ignore the urgency and check the offer somewhere else.",
       "recommendationTemplate": "Do not follow instructions demanding immediate funds, gift cards, or credentials.",
       "limitations": "Keyword matching in visible text; context should always be evaluated.",
-      "placeholders": { "phrases": "string" }
+      "placeholders": {
+        "phrases": "string"
+      }
     },
     {
       "id": "CONTENT_NO_SCAM_KEYWORDS",
@@ -400,6 +527,9 @@
       "summaryTemplate": "We did not find aggressive pressure tactics or typical prize scam language.",
       "evidenceTemplate": "Zero tracked high-pressure scam keyword phrases matched.",
       "whyItMattersTemplate": "The text does not show obvious automated scam indicators.",
+      "simpleTitleTemplate": "No pressure tactics in the wording",
+      "simpleSummaryTemplate": "The text does not use the usual scam phrasing.",
+      "simpleWhyTemplate": "It does not read like an automated scam page.",
       "recommendationTemplate": "None required.",
       "limitations": "Scammers continually vary phrase patterns; absence of known keywords is not proof of safety.",
       "placeholders": {}
@@ -416,11 +546,17 @@
       "summaryTemplate": "The page contains terminology associated with {topic} services.",
       "evidenceTemplate": "Occurrences: {evidenceStr}. Page title: \"{title}\".",
       "whyItMattersTemplate": "Helps contextualize what category of service this website offers.",
+      "simpleTitleTemplate": "Looks like a {topic} site",
+      "simpleSummaryTemplate": "The wording points to {topic}.",
+      "simpleWhyTemplate": "This only says what kind of site it is, not whether it is honest.",
       "recommendationTemplate": "Verify that this topic matches what you expected at this web address.",
       "limitations": "Heuristic whole-word frequency match.",
-      "placeholders": { "topic": "string", "evidenceStr": "string", "title": "string" }
+      "placeholders": {
+        "topic": "string",
+        "evidenceStr": "string",
+        "title": "string"
+      }
     },
-
     {
       "id": "POL_POLICY_AVAILABLE",
       "legacyId": "policy-available",
@@ -433,9 +569,18 @@
       "summaryTemplate": "The site links to a readable {kind}.",
       "evidenceTemplate": "Fetched {url} (HTTP {status}, {size} bytes). {discText}",
       "whyItMattersTemplate": "Available policies allow visitors to understand data collection, terms of use, and legal rights.",
+      "simpleTitleTemplate": "It publishes a {kind}",
+      "simpleSummaryTemplate": "There is a readable {kind} linked from the page.",
+      "simpleWhyTemplate": "Published rules tell you what the site does with your information.",
       "recommendationTemplate": "Review the policy if you plan to share sensitive or personal information.",
       "limitations": "Automated text extraction does not substitute for formal legal review.",
-      "placeholders": { "kind": "string", "url": "string", "status": "integer", "size": "integer", "discText": "string" }
+      "placeholders": {
+        "kind": "string",
+        "url": "string",
+        "status": "integer",
+        "size": "integer",
+        "discText": "string"
+      }
     },
     {
       "id": "POL_POLICY_NONE_FOUND",
@@ -449,6 +594,10 @@
       "summaryTemplate": "No links to a Terms of Service or Privacy Policy were detected on this page.",
       "evidenceTemplate": "HTML links scan matched zero policy links.",
       "whyItMattersTemplate": "Legitimate businesses and services publish policies explaining user rights, liability, and data practices.",
+      "simpleTitleTemplate": "No terms or privacy page",
+      "simpleSummaryTemplate": "The page links to no rules or privacy notice.",
+      "simpleWhyTemplate": "Real businesses usually publish both, so their absence is a caution sign.",
+      "simpleRecommendationTemplate": "Site owner: publish terms and a privacy notice.",
       "recommendationTemplate": "Look for policies in the site footer or contact the website operator.",
       "limitations": "Policies may be located on a separate landing domain or parent corporate site.",
       "placeholders": {}
@@ -465,9 +614,17 @@
       "summaryTemplate": "The page links to a {kind}, but the destination could not be loaded.",
       "evidenceTemplate": "Policy request to {url} returned error: {errorDetail}.",
       "whyItMattersTemplate": "Broken policy links prevent visitors from learning how their data is handled.",
+      "simpleTitleTemplate": "The {kind} link is broken",
+      "simpleSummaryTemplate": "A {kind} is linked, but it does not open.",
+      "simpleWhyTemplate": "You cannot read what the site does with your data.",
+      "simpleRecommendationTemplate": "Site owner: fix the broken policy link.",
       "recommendationTemplate": "Verify whether the site operator maintains up-to-date policy documents.",
       "limitations": "The policy server may have experienced temporary downtime.",
-      "placeholders": { "kind": "string", "url": "string", "errorDetail": "string" }
+      "placeholders": {
+        "kind": "string",
+        "url": "string",
+        "errorDetail": "string"
+      }
     },
     {
       "id": "POL_TRACKER_DISCLOSURE_GAP",
@@ -481,9 +638,15 @@
       "summaryTemplate": "External tracking scripts were observed, but the analyzed privacy policy does not explicitly mention cookies or advertising analytics.",
       "evidenceTemplate": "Observed trackers ({trackers}) without explicit cookie/advertising disclosures in analyzed text.",
       "whyItMattersTemplate": "Privacy regulations require sites to clearly disclose third-party tracking and analytics.",
+      "simpleTitleTemplate": "Tracking happens but is not disclosed",
+      "simpleSummaryTemplate": "The page loads tracking scripts that its privacy notice never mentions.",
+      "simpleWhyTemplate": "Sites are expected to tell you what they track.",
+      "simpleRecommendationTemplate": "Site owner: name the trackers in the privacy notice.",
       "recommendationTemplate": "Check if cookie disclosures are located in a separate dedicated Cookie Policy.",
       "limitations": "Disclosures may be located in an unlinked Cookie Policy or separate consent modal.",
-      "placeholders": { "trackers": "string" }
+      "placeholders": {
+        "trackers": "string"
+      }
     },
     {
       "id": "POL_DATA_SELLING_DENIED",
@@ -497,10 +660,14 @@
       "summaryTemplate": "The privacy policy contains explicit statements that user personal data is not sold or monetized.",
       "evidenceTemplate": "Matched explicit negative disclosure: \"{phrase}\".",
       "whyItMattersTemplate": "Clear commitments against selling personal information provide affirmative privacy protections.",
+      "simpleTitleTemplate": "It promises not to sell your data",
+      "simpleSummaryTemplate": "The privacy notice says your information is not sold.",
+      "simpleWhyTemplate": "A written promise like that is a point in the site's favour.",
       "recommendationTemplate": "Review full policy for exceptions regarding service provider transfers.",
       "limitations": "Reflects policy statements; scanner cannot independently audit internal corporate data practices.",
-      "placeholders": { "phrase": "string" }
+      "placeholders": {
+        "phrase": "string"
+      }
     }
   ]
 }
-
