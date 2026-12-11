@@ -5,18 +5,24 @@
 // in the fetched page, pasted text, or code. Missing evidence is never
 // treated as proof of safety: checks that could not run are reported as such.
 //
-// SCORING MODEL (fixed and deterministic):
-//   score starts at 85
-//   each "bad" finding     -18  (at most 3 counted)
-//   each "warning" finding  -7  (at most 5 counted)
-//   each "good" finding     +2  (at most 4 counted)
+// SCORING MODEL (fixed, deterministic, and dynamic in weight):
+//   score starts at 88
+//   each "bad" finding     multiplies the score by 0.55, and every further
+//                          bad finding compounds harder (0.55^1.25, ^1.5, ...)
+//   each "warning" finding multiplies the score by 0.90
+//   each "good" finding    adds +2 (at most 4 counted)
+//   a "critical" finding   (a fraud structure proven by several tells at
+//                          once) caps the score at 25 whatever the rest says
 //   the result is clamped to 0..100
 //   verdict: 60 or above = "bus" (leans safe), below 60 = "sus"
+// Compounding, not a capped sum, is what makes several independent tells in
+// one message fall fast while a single mild warning barely moves the score.
 //
 // A finding's severity is about potential impact; the wording carries the
 // honesty ("no match does not prove safety", "could not be checked").
 
 import { matchSusKeywords, susKeywordSignal, formatSusMatches, SUS_KEYWORD_COUNT } from './scan/susKeywords.ts';
+import { RISKY_TLDS, analyzeTells } from './scan/tells.ts';
 import { selectPhrase } from './scan/variations.ts';
 
 const CATEGORY_LIST = ['privacy', 'security', 'trackers', 'content', 'code', 'email', 'reputation'];
@@ -72,15 +78,6 @@ const BRANDS = [
   ['usps', ['usps.com']]
 ];
 
-// Cheap or abuse-prone top-level domains. Context signal only.
-const RISKY_TLDS = [
-  'zip', 'mov', 'tk', 'ml', 'ga', 'cf', 'gq', 'top', 'click', 'cam', 'rest',
-  'country', 'stream', 'loan', 'work', 'review', 'download', 'racing', 'xyz',
-  'lol', 'buzz', 'icu', 'cyou', 'monster', 'quest', 'sbs', 'win', 'bid', 'vip',
-  'kim', 'men', 'date', 'party', 'trade', 'science', 'faith', 'gdn', 'wang',
-  'ren', 'pw', 'cc', 'ws', 'su', 'bar', 'cfd', 'surf', 'boats', 'christmas', 'degree'
-];
-
 // Technology fingerprints in the HTML.
 const TECH_SIGNATURES = [
   ['Shopify', /cdn\.shopify\.com|shopify\.com\/s\//i],
@@ -105,7 +102,8 @@ function pushFinding(list, f) {
     severity: f.severity,
     category: CATEGORY_LIST.includes(f.category) ? f.category : 'security',
     description: f.description,
-    simple_description: f.simpleDescription
+    simple_description: f.simpleDescription,
+    critical: f.critical === true
   });
 }
 
@@ -1003,19 +1001,10 @@ export function analyzeTextContent(content, kind) {
   let matchedAny = false;
 
   // Full sus keyword catalog (10,000+ phrases), matched on the token stream.
+  // Held back until the other checks have run: a single phrase is not a
+  // verdict on its own (see the corroboration step at the end).
   const susMatches = matchSusKeywords(content);
   const susSignal = susKeywordSignal(susMatches);
-  if (susSignal !== 'none') {
-    matchedAny = true;
-    const strong = susSignal === 'strong';
-    pushFinding(findings, {
-      title: strong ? 'Known scam wording detected' : 'Possible scam wording detected',
-      severity: strong ? 'bad' : 'warning',
-      category: 'content',
-      description: `The text matches phrases from the scam wording catalog (${formatSusMatches(susMatches)}). These phrases are the standard vocabulary of phishing, prize, delivery, and refund fraud.`,
-      simpleDescription: `The message uses wording scammers use (${formatSusMatches(susMatches, 3)}). Treat it with suspicion.`
-    });
-  }
 
   for (const p of TEXT_PATTERNS) {
     // A pattern may require a second signal in the same text, so a common
@@ -1045,8 +1034,38 @@ export function analyzeTextContent(content, kind) {
     });
   }
 
+  // --- the tells layer: fraud genres, domain tells, stacked tactics ---
+  for (const tell of analyzeTells(content)) {
+    matchedAny = true;
+    pushFinding(findings, tell);
+  }
+
   linkFindings(content, findings);
   if (kind === 'email') emailHeaderFindings(content, findings);
+
+  // A catalog phrase on its own proves nothing: "last chance" and "click
+  // here" live in ordinary marketing. It becomes a decisive signal only when
+  // another check in the same message corroborates it.
+  if (susSignal !== 'none') {
+    matchedAny = true;
+    // Only a substantive signal corroborates a catalog phrase: a fraud genre,
+    // a domain tell, a payment or credential lure. Generic urgency does not,
+    // because every sale on the internet has urgency.
+    const corroborated = findings.some((f) => f.severity !== 'good' && (f.critical || f.category === 'email'));
+    const strong = susSignal === 'strong';
+    const decisive = corroborated && strong;
+    pushFinding(findings, {
+      title: decisive ? 'Known scam wording detected' : 'Scam-style wording detected',
+      severity: decisive ? 'bad' : 'warning',
+      category: 'content',
+      description: decisive
+        ? `The text matches phrases from the scam wording catalog (${formatSusMatches(susMatches)}), and other checks in the same message point the same way. Together they read as the standard vocabulary of phishing, prize, delivery, and refund fraud.`
+        : `The text contains phrases the scam wording catalog also lists (${formatSusMatches(susMatches)}), but nothing else in the message corroborates them, so this is a caution rather than a finding. Marketing copy uses the same phrases.`,
+      simpleDescription: decisive
+        ? `The message uses wording scammers use (${formatSusMatches(susMatches, 3)}), and other checks agree. Treat it with suspicion.`
+        : `It uses phrases scammers often use (${formatSusMatches(susMatches, 3)}), but nothing else here is suspicious. Sales copy uses them too.`
+    });
+  }
   if (!matchedAny && findings.length === 0) {
     pushFinding(findings, {
       title: 'No common scam patterns matched',
@@ -1159,10 +1178,16 @@ export function analyzeCode(content) {
 // ---------------------------------------------------------------------------
 // Scoring and summaries
 
-const BASE_SCORE = 85;
-const WEIGHTS = { bad: 18, warning: 7 };
+const BASE_SCORE = 88;
+// Compounding weights: the first bad signal takes the score to 48, the second
+// to 23, the third to 9. Independent tells therefore add up the way a real
+// judgement does, instead of being capped into "one bad thing is fine".
+const BAD_DECAY = 0.55;
+const WARN_DECAY = 0.9;
 const GOOD_BONUS = 2;
-const CAPS = { bad: 3, warning: 5, good: 4 };
+const GOOD_CAP = 4;
+// A proven fraud structure cannot be talked back up by anything else.
+const CRITICAL_CEILING = 25;
 
 export function scoreFindings(rawFindings) {
   const seen = new Set();
@@ -1181,16 +1206,26 @@ export function scoreFindings(rawFindings) {
     return oa - ob;
   });
 
-  const badCount = unique.filter((f) => f.severity === 'bad').length;
-  const warnCount = unique.filter((f) => f.severity === 'warning').length;
   const goodCount = unique.filter((f) => f.severity === 'good').length;
 
-  const penalty =
-    WEIGHTS.bad * Math.min(badCount, CAPS.bad) +
-    WEIGHTS.warning * Math.min(warnCount, CAPS.warning);
-  const bonus = GOOD_BONUS * Math.min(goodCount, CAPS.good);
-  const score = Math.max(0, Math.min(100, BASE_SCORE - penalty + bonus));
-  const verdict = score >= 60 ? 'bus' : 'sus';
+  let score = BASE_SCORE;
+  let seenBad = 0;
+  for (const f of unique) {
+    if (f.severity === 'bad') {
+      // every further bad signal compounds harder than the one before it
+      score *= Math.pow(BAD_DECAY, 1 + seenBad * 0.25);
+      seenBad += 1;
+    } else if (f.severity === 'warning') {
+      score *= WARN_DECAY;
+    }
+  }
+  score += GOOD_BONUS * Math.min(goodCount, GOOD_CAP);
+
+  const critical = unique.some((f) => f.critical);
+  if (critical) score = Math.min(score, CRITICAL_CEILING);
+
+  score = Math.round(Math.max(0, Math.min(100, score)));
+  const verdict = critical || score < 60 ? 'sus' : 'bus';
 
   const points = unique.map((f) => ({
     title: f.title,
