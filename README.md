@@ -2,7 +2,7 @@
 
 **Is it bussin, or is it sus?**
 
-Sus or Bus checks links, emails, code, documents, and plain text for scams, phishing, and other sketchy behavior — then gives you one honest verdict: **BUS** (safe, legit) or **SUS** (suspicious, unsafe).
+Sus or Bus checks links, emails, code, documents, images, and plain text for scams, phishing, and other sketchy behavior — then gives you one honest verdict: **BUS** (safe, legit) or **SUS** (suspicious, unsafe).
 
 Try it live at **https://susorbus.com**
 
@@ -21,7 +21,8 @@ Paste any of these in and get an instant safety report:
 - **Emails** — phishing and social-engineering patterns, lookalike and shortener links, From/Reply-To mismatches, and the advance-fee giveaway structure (free goods, an up-front fee, an off-channel reply, a request for personal details)
 - **Text** — scam wording, manufactured urgency, untraceable payment rails, credential requests
 - **Terms & privacy policies** — pasted policy text scored for selling data, third-party sharing, arbitration clauses, retention and deletion rights
-- **Documents** — uploaded files are checked when they contain readable text; binary formats are reported as unreadable rather than guessed at
+- **Documents** — PDFs, Word files and plain-text files are opened, their text recovered, and that text checked with the same rules
+- **Images and screenshots** — a screenshot of a message, email or page is transcribed first, then checked like a paste
 
 Every report gives you:
 
@@ -34,20 +35,24 @@ Every report gives you:
 
 ## How the analysis works
 
-Deterministic and rule-based: **no LLM, no AI model, no external reputation API, and no per-scan credits.** Two engines do the work:
+The verdict is deterministic and rule-based: **no external reputation API and no model in the judging path.** Two engines do the work:
 
 - a heuristic site engine (`base44/shared/scan/`) that turns observations about a fetched page into weighted findings and a score
-- a pattern engine (`base44/shared/scanEngine.ts`) for pasted HTML, code, email, text and policy documents
+- a pattern engine (`base44/shared/scanEngine.ts`) for pasted HTML, code, email, text, policy documents, and the text recovered from uploaded files
 
 The same input always produces the same verdict. Every finding cites something that was actually observed; a check that could not run is reported as not run, never as a pass. Report wording is assembled from a stored phrase pool (`ResultVariation`) picked by a stable hash, so summaries vary between reports without a model writing them.
 
-## What is not checked
+## Reading files and images
 
-- **Images and screenshots** — not supported. There is no OCR or vision step; type or paste the text instead.
-- **Binary documents** — PDFs, images and Office files can be uploaded, but their contents are not read. The report says the file is unverified instead of implying it was reviewed.
-- **Email attachments** — paste the body text; attachments are not opened.
-- **Pages behind a login**, and pages whose bot protection answers with a challenge page: the verdict then rests on the address and the response headers only, and the report says exactly that.
-- **Execution of any kind** — nothing is run, sandboxed or detonated, and download links are not opened.
+Uploaded files are opened before they are scored:
+
+- **Plain-text files** (TXT, Markdown, CSV, JSON, HTML, RTF) are read directly, no extraction call needed.
+- **PDFs, Word documents, images and screenshots** are transcribed first: one extraction call (`base44/shared/fileText.ts`) recovers the readable text, including the text visible inside a screenshot, and that text is then run through the same deterministic rule engine as a paste.
+- The extraction step is the only model call in the pipeline. It converts the file into text and never sees or sets a score — the verdict, findings and wording are produced by the rule engine either way.
+- A file that yields no readable text (a photo with no writing in it) is reported as such instead of being guessed at.
+- Email attachments work the same way: upload the attachment in the Document or Image tab.
+
+Still outside the scan: pages behind a login, pages whose bot protection answers with a challenge page (the verdict then rests on the address and response headers only, and the report says so), and execution of any kind — no macro, script or download is ever run.
 
 ## The browser extension
 
@@ -65,10 +70,11 @@ The extension (Chrome + Safari, in `extension/`) brings the same checks to your 
 1. The frontend (`src/pages/Home.jsx`) sends the input to the `analyzeContent` backend function
 2. URLs are normalized, and every redirect hop is re-validated before it is followed (SSRF-safe, byte-capped)
 3. The page is fetched and run through the rule engine: address, response headers, static HTML, and the site's own policy pages
-4. Findings are scored with the fixed penalty model, the summary is picked deterministically, and the result is saved as a `Report` record
-5. The frontend renders it (`src/pages/Report.jsx`)
+4. Uploaded files are read directly when they are plain text, and transcribed first when they are a PDF, Word document or image
+5. Findings are scored with the fixed penalty model, the summary is picked deterministically, and the result is saved as a `Report` record
+6. The frontend renders it (`src/pages/Report.jsx`)
 
-Every scan runs fresh — there is no shared result cache, because the deterministic engine costs nothing to re-run.
+Every scan runs fresh — there is no shared result cache.
 
 Account sync is its own little system: the website and the extension each hold the user's whitelist/blacklist, and the `accountLists` function merges the two sides without losing changes from either one.
 

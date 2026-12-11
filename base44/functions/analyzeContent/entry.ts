@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { normalizeUrl, safeFetch } from '../../shared/urlSafety.ts';
+import { looksBinary, transcribeUploadedFile } from '../../shared/fileText.ts';
 import { runFullScan } from '../../shared/scan/site.ts';
 import {
   findPolicyLinks,
@@ -73,7 +74,7 @@ function blockedSummaries(scan) {
   };
 }
 
-const VALID_INPUT_TYPES = ['url', 'html', 'code', 'email', 'text', 'terms', 'document'];
+const VALID_INPUT_TYPES = ['url', 'html', 'code', 'email', 'text', 'terms', 'document', 'image'];
 const TEXTUAL_CONTENT_RE = /text\/|json|csv|markdown|xml/i;
 
 function emptyDetails() {
@@ -103,8 +104,8 @@ export default async function(req) {
     if (!VALID_INPUT_TYPES.includes(inputType)) {
       return Response.json({ error: 'Invalid input type' }, { status: 400 });
     }
-    if (inputType === 'document') {
-      if (!fileUrl) return Response.json({ error: 'A document file is required' }, { status: 400 });
+    if (inputType === 'document' || inputType === 'image') {
+      if (!fileUrl) return Response.json({ error: 'A file is required' }, { status: 400 });
     } else if (!content) {
       return Response.json({ error: 'Content is required' }, { status: 400 });
     }
@@ -429,29 +430,50 @@ export default async function(req) {
           simple_description: p.simple_description
         });
       }
-    } else if (inputType === 'document') {
-      preview.title = fileName || 'Uploaded document';
+    } else if (inputType === 'document' || inputType === 'image') {
+      const isImage = inputType === 'image';
+      preview.title = fileName || (isImage ? 'Uploaded image' : 'Uploaded document');
       details.title = preview.title;
       const docFetch = await safeFetch(fileUrl, { maxBytes: PAGE_MAX_BYTES, timeoutMs: 15000 });
-      if (docFetch.ok && (TEXTUAL_CONTENT_RE.test(docFetch.contentType) || !docFetch.contentType)) {
-        findings.push(...analyzeTextContent(docFetch.text, 'text'));
-      } else {
-        // Honest limitation: binary documents (PDF, images, office files)
-        // cannot be read by the rule engine, so nothing was verified.
+      if (!docFetch.ok) {
         findings.push({
-          title: 'No automated checks could run on this document',
-          severity: 'bad',
-          category: 'content',
-          description: `The uploaded document ("${fileName}") is in a binary format (${docFetch.ok ? docFetch.contentType || 'unknown' : 'unreachable file'}) the scanner cannot read without an AI reader. Nothing inside it was verified, so treat it as untrusted until a person reviews it.`,
-          simple_description: 'The scan cannot read this kind of file, so nothing inside it was checked. It is not flagged as dangerous, it is simply unverified.'
-        });
-        findings.push({
-          title: 'Document content unavailable to the checks',
+          title: 'The file could not be retrieved',
           severity: 'warning',
           category: 'content',
-          description: 'Because the document could not be read, no links, payment requests, or instructions inside it were analyzed.',
-          simple_description: 'Because the scan could not open the file, it could not look for links or tricks inside it.'
+          description: `The uploaded file could not be downloaded for analysis (${docFetch.error}), so nothing inside it was checked.`,
+          simple_description: 'The scan could not open the file you uploaded, so nothing inside it was checked. Try uploading it again.'
         });
+      } else if (!looksBinary(docFetch.contentType, fileName)) {
+        findings.push(...analyzeTextContent(docFetch.text, 'text'));
+        details.codeNotes = `Read as plain text (${docFetch.contentType || 'no content type'}); ${docFetch.text.length} characters checked.`;
+        details.simple_code_notes = 'The file was plain text, so it was read directly and checked with the usual rules.';
+      } else {
+        // PDF, Word, image or screenshot: recover the readable text first, then
+        // run the same deterministic checks on what was recovered. The
+        // extraction step reads the file; it never decides the verdict.
+        const extracted = await transcribeUploadedFile(base44, fileUrl, fileName);
+        if (extracted.length < 5) {
+          findings.push({
+            title: 'No readable text found in the file',
+            severity: 'warning',
+            category: 'content',
+            description: `The file (${docFetch.contentType || 'binary'}) was opened and transcribed, but no readable text came out of it, so there was nothing for the checks to examine.`,
+            simple_description: 'The scan opened your file but found no text in it, so there was nothing to check.'
+          });
+          details.codeNotes = 'The file was transcribed but contained no readable text.';
+          details.simple_code_notes = 'The scan opened your file but found no text to check.';
+        } else {
+          findings.push(...analyzeTextContent(extracted, 'email'));
+          findings.push({
+            title: 'File contents read and checked',
+            severity: 'good',
+            category: 'content',
+            description: `The ${isImage ? 'image' : 'file'} was transcribed (${extracted.length} characters of readable text) and that text was run through the same scam, link and payment checks as a paste.`,
+            simple_description: 'The scan read the text out of your file and checked it like any other message.'
+          });
+          details.codeNotes = `Transcribed ${extracted.length} characters from the uploaded ${isImage ? 'image' : 'file'} (${docFetch.contentType || 'unknown type'}); the recovered text was checked with the standard rules.`;
+          details.simple_code_notes = 'The scan read the text out of your file, then checked that text with the usual rules.';
+        }
       }
     } else {
       // 'text' and 'email'
@@ -463,15 +485,17 @@ export default async function(req) {
     const phrases = await loadVariations(base44);
     const seed = (reportType === 'url' ? 'url:' + url : reportType + ':' + content.slice(0, 200)) + ':' + new Date().toISOString();
     const kind =
-      reportType === 'url' ? 'site' : reportType === 'document' ? 'document' : reportType === 'email' ? 'message' : 'input';
+      reportType === 'url' ? 'site' : reportType === 'document' || reportType === 'image' ? 'document' : reportType === 'email' ? 'message' : 'input';
     const summaries = buildSummaries(result.points, result.verdict, seed, phrases, kind);
     details.redFlags = result.redFlags;
     details.greenFlags = result.greenFlags;
 
     const report = await base44.asServiceRole.entities.Report.create({
       input_type: reportType,
-      input_content: reportType === 'document' ? `Document: ${fileName || 'uploaded file'}` : content.slice(0, 5000),
-      url: reportType === 'document' ? fileUrl : url,
+      input_content: reportType === 'document' || reportType === 'image'
+        ? `${reportType === 'image' ? 'Image' : 'Document'}: ${fileName || 'uploaded file'}`
+        : content.slice(0, 5000),
+      url: reportType === 'document' || reportType === 'image' ? fileUrl : url,
       verdict: result.verdict,
       score: result.score,
       summary: summaries.summary,

@@ -11,7 +11,8 @@
         "email",
         "text",
         "terms",
-        "document"
+        "document",
+        "image"
       ]
     },
     "input_content": {

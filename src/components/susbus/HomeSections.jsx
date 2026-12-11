@@ -18,7 +18,7 @@ import {
 const steps = [
   {
     title: 'Paste what you want checked',
-    text: 'A link, an email, HTML, code, plain text — or upload a document. The right mode is picked automatically.'
+    text: 'A link, an email, HTML, code, plain text — or upload a document or screenshot. The right mode is picked automatically.'
   },
   {
     title: 'Hit "Run the check"',

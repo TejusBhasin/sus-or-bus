@@ -2,7 +2,14 @@ import React, { useRef } from 'react';
 import { FileUp, FileText, X } from 'lucide-react';
 import { useLanguage } from '@/lib/i18n';
 
-export default function DocumentUpload({ file, onSelect, onClear }) {
+export default function DocumentUpload({
+  file,
+  onSelect,
+  onClear,
+  accept = '.pdf,.txt,.md,.doc,.docx,.rtf,.html,.csv,.json',
+  uploadKey = 'upload_doc',
+  typesKey = 'doc_types'
+}) {
   const inputRef = useRef(null);
   const { t } = useLanguage();
 
@@ -41,7 +48,7 @@ export default function DocumentUpload({ file, onSelect, onClear }) {
         ref={inputRef}
         type="file"
         className="hidden"
-        accept=".pdf,.txt,.md,.doc,.docx,.rtf,.html,.csv,.json"
+        accept={accept}
         onChange={pick}
       />
       <button
@@ -49,8 +56,8 @@ export default function DocumentUpload({ file, onSelect, onClear }) {
         className="w-full flex flex-col items-center justify-center gap-2 min-h-[140px] rounded-lg border border-dashed border-border bg-background/60 text-muted-foreground hover:text-foreground hover:bg-secondary/40 transition-colors"
       >
         <FileUp className="w-6 h-6" />
-        <span className="text-sm">{t('upload_doc')}</span>
-        <span className="text-xs font-mono">{t('doc_types')}</span>
+        <span className="text-sm">{t(uploadKey)}</span>
+        <span className="text-xs font-mono">{t(typesKey)}</span>
       </button>
     </div>
   );

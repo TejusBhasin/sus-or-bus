@@ -5,7 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { setPendingReport, getAnalyzeError, clearAnalyzeError } from '@/lib/pendingReport';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Globe, Code2, FileText, FileUp, Mail, ShieldAlert, Sparkles, Settings, UserPlus, Scale } from 'lucide-react';
+import { Loader2, Globe, Code2, FileText, FileUp, Mail, ShieldAlert, Sparkles, Settings, UserPlus, Scale, Image as ImageIcon } from 'lucide-react';
 import LanguageSwitcher from '@/components/susbus/LanguageSwitcher';
 import ThemeToggle from '@/components/susbus/ThemeToggle';
 import PullToRefresh from '@/components/susbus/PullToRefresh';
@@ -24,8 +24,11 @@ const inputTypes = [
   { id: 'email', labelKey: 'tab_email', icon: Mail, placeholderKey: 'ph_email' },
   { id: 'text', labelKey: 'tab_text', icon: FileText, placeholderKey: 'ph_text' },
   { id: 'terms', labelKey: 'tab_terms', icon: Scale, placeholderKey: 'ph_terms' },
-  { id: 'document', labelKey: 'tab_doc', icon: FileUp, placeholderKey: 'ph_doc' }
+  { id: 'document', labelKey: 'tab_doc', icon: FileUp, placeholderKey: 'ph_doc' },
+  { id: 'image', labelKey: 'tab_image', icon: ImageIcon, placeholderKey: 'ph_image' }
 ];
+
+const DOC_ACCEPT = '.pdf,.txt,.md,.doc,.docx,.rtf,.html,.csv,.json';
 
 export default function Home() {
   const navigate = useNavigate();
@@ -37,7 +40,7 @@ export default function Home() {
   const [docFile, setDocFile] = useState(null);
 
   useEffect(() => {
-    if (inputType !== 'document' && content.trim().length > 6) {
+    if (inputType !== 'document' && inputType !== 'image' && content.trim().length > 6) {
       const detected = detectInputType(content);
       if (detected !== inputType) setInputType(detected);
     }
@@ -54,13 +57,13 @@ export default function Home() {
   const handleAnalyze = async () => {
     if (loading) return;
     setError('');
-    if (inputType === 'document') {
+    if (inputType === 'document' || inputType === 'image') {
       if (!docFile) return;
       setLoading(true);
       try {
         const { file_url } = await base44.integrations.Core.UploadFile({ file: docFile });
         const promise = analyzeContent({
-          inputType: 'document',
+          inputType,
           content: docFile.name,
           fileName: docFile.name,
           fileUrl: file_url
@@ -72,7 +75,7 @@ export default function Home() {
         setPendingReport(promise);
         navigate('/report/pending');
       } catch {
-        setError('Could not upload the document — please try again.');
+        setError('Could not upload the file — please try again.');
         setLoading(false);
       }
       return;
@@ -159,8 +162,15 @@ export default function Home() {
             })}
           </div>
 
-          {inputType === 'document' ? (
-            <DocumentUpload file={docFile} onSelect={setDocFile} onClear={() => setDocFile(null)} />
+          {inputType === 'document' || inputType === 'image' ? (
+            <DocumentUpload
+              file={docFile}
+              onSelect={setDocFile}
+              onClear={() => setDocFile(null)}
+              accept={inputType === 'image' ? 'image/*' : DOC_ACCEPT}
+              uploadKey={inputType === 'image' ? 'upload_image' : 'upload_doc'}
+              typesKey={inputType === 'image' ? 'image_types' : 'doc_types'}
+            />
           ) : (
             <Textarea
               value={content}
@@ -177,7 +187,7 @@ export default function Home() {
 
           <Button
             onClick={handleAnalyze}
-            disabled={loading || (inputType === 'document' ? !docFile : !content.trim())}
+            disabled={loading || (inputType === 'document' || inputType === 'image' ? !docFile : !content.trim())}
             className="mt-4 w-full h-12 text-base font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
           >
             {loading ? (

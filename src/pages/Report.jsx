@@ -26,8 +26,8 @@ import ShareButtons from '@/components/susbus/ShareButtons';
 import { analyzeContent } from '@/lib/analyzeContent';
 import { setPendingReport, getPendingReport, clearPendingReport, setAnalyzeError } from '@/lib/pendingReport';
 
-const typeIcon = { url: Globe, html: Code2, code: Code2, email: Mail, text: FileText, terms: Scale, document: FileText };
-const typeLabelKey = { url: 'tab_url', html: 'tab_html', code: 'tab_code', email: 'tab_email', text: 'tab_text', terms: 'tab_terms', document: 'tab_doc' };
+const typeIcon = { url: Globe, html: Code2, code: Code2, email: Mail, text: FileText, terms: Scale, document: FileText, image: FileText };
+const typeLabelKey = { url: 'tab_url', html: 'tab_html', code: 'tab_code', email: 'tab_email', text: 'tab_text', terms: 'tab_terms', document: 'tab_doc', image: 'tab_image' };
 
 function DetailList({ icon: Icon, title, items }) {
   if (!items || items.length === 0) return null;
@@ -128,7 +128,7 @@ export default function Report() {
     const source = report.input_type === 'url' ? report.url : report.input_content;
     if (!source) return;
     const payload = { inputType: report.input_type, content: source };
-    if (report.input_type === 'document' && report.url) payload.fileUrl = report.url;
+    if ((report.input_type === 'document' || report.input_type === 'image') && report.url) payload.fileUrl = report.url;
     setRerunning(true);
     const promise = analyzeContent(payload).then((res) => {
       if (res.data?.error) throw new Error(res.data.error);
