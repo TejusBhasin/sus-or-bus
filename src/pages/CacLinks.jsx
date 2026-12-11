@@ -4,7 +4,7 @@ import LinkButton from '@/components/susbus/LinkButton';
 import { useLanguage } from '@/lib/i18n';
 
 // Two fixed examples the home screen opens pre-filled.
-const SUS_EXAMPLE = 'https://free-iphone-15-giftcard-lol.xyz/claim-login';
+const SUS_EXAMPLE = 'https://readanybook.com';
 const BUS_EXAMPLE = 'https://www.wikipedia.org';
 
 const exampleLink = (url) => `/?type=url&content=${encodeURIComponent(url)}`;
@@ -63,7 +63,7 @@ export default function CacLinks() {
             icon={ShieldAlert}
             tone="sus"
             label="See a SUS example"
-            sub="A fake giveaway address, opened pre-filled"
+            sub="A real site that scores low, opened pre-filled"
           />
           <LinkButton
             to={exampleLink(BUS_EXAMPLE)}
