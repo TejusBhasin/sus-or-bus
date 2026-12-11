@@ -1,11 +1,84 @@
 import React from 'react';
 
-export default function TechnicalDetails({ headers, chain }) {
+function day(iso) {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return '';
+  return new Date(t).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function Row({ label, children }) {
+  return (
+    <div className="text-xs">
+      <span className="font-mono font-bold text-foreground">{label}:</span>{' '}
+      <span className="font-mono text-muted-foreground break-all">{children}</span>
+    </div>
+  );
+}
+
+function TrustBlock({ trust }) {
+  const cert = trust.certificate || {};
+  const reg = trust.registration || {};
+  const reviews = trust.reviews || {};
+  const certRead = String(cert.status || '').startsWith('read');
+  const certText = certRead
+    ? [
+        cert.issuer ? `issued by ${cert.issuer}` : 'issuer not listed',
+        cert.latestExpiry ? `newest expires ${day(cert.latestExpiry)}` : '',
+        cert.records ? `${cert.records} certificate record${cert.records === 1 ? '' : 's'}` : ''
+      ]
+        .filter(Boolean)
+        .join(' • ')
+    : cert.status;
+  const regRead = String(reg.status || '').startsWith('read');
+  return (
+    <div className="mt-3 rounded-lg border border-border bg-card p-4">
+      <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
+        Certificate, registry and reviews
+      </h3>
+      <div className="mt-2 space-y-1.5">
+        <Row label="Encrypted connection">{trust.encrypted ? 'yes, certificate validated for this hostname' : 'no'}</Row>
+        <Row label="Certificate">{certText}</Row>
+        {certRead && cert.firstIssued && <Row label="First certificate logged">{day(cert.firstIssued)}</Row>}
+        <Row label="Registration">
+          {regRead
+            ? `${reg.domain} registered ${day(reg.registered)}${reg.ageDays !== null && reg.ageDays !== undefined ? ` (${reg.ageDays} days ago)` : ''}${reg.registrar ? ` via ${reg.registrar}` : ''}`
+            : reg.status}
+        </Row>
+        {reviews.sources && reviews.sources.length > 0 ? (
+          reviews.sources.map((s) => (
+            <div key={s.url} className="text-xs">
+              <span className="font-mono font-bold text-foreground">{s.name}:</span>{' '}
+              <span className="font-mono text-muted-foreground">
+                {Number(s.rating).toFixed(1)}/5 from {Number(s.reviews).toLocaleString('en-US')} reviews —{' '}
+              </span>
+              <a
+                href={s.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
+              >
+                read them
+              </a>
+            </div>
+          ))
+        ) : (
+          <Row label="Reviews">{reviews.status || 'no independent review profile found'}</Row>
+        )}
+      </div>
+      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+        Certificate records come from the public certificate transparency logs, registration from the domain's own
+        registry record (RDAP), and reviews from the review site's public page. No reputation vendor or API key is used.
+      </p>
+    </div>
+  );
+}
+
+export default function TechnicalDetails({ headers, chain, trust }) {
   const headerEntries = Object.entries(headers || {});
   const hops = (Array.isArray(chain) ? chain : [])
     .map((c) => (typeof c === 'string' ? c : c?.url || c?.href || ''))
     .filter(Boolean);
-  if (headerEntries.length === 0 && hops.length <= 1) return null;
+  if (headerEntries.length === 0 && hops.length <= 1 && !trust) return null;
   return (
     <section className="mt-8">
       <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-muted-foreground border-b border-border pb-2 mb-3">
@@ -24,6 +97,7 @@ export default function TechnicalDetails({ headers, chain }) {
           </div>
         </div>
       )}
+      {trust && <TrustBlock trust={trust} />}
       {hops.length > 1 && (
         <div className="mt-3 rounded-lg border border-border bg-card p-4">
           <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Redirect chain</h3>

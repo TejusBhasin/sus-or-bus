@@ -283,6 +283,7 @@ export default async function(req) {
           headers: scan.headers,
           chain: scan.chain || [],
           trackers: details.trackers,
+          trust: scan.trust || null,
           findings: scan.findings.map((f) => ({
             title: f.title,
             simpleTitle: f.simpleTitle || '',

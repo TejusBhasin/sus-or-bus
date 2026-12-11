@@ -17,6 +17,7 @@ import { extractPolicyLinks, inspectPolicies } from "./policy-analyzer.ts";
 import { runBrowserAnalysis } from "./browser-client.ts";
 import { normalizeAndDeduplicateFindings, calculateRiskScore } from "./scorer.ts";
 import { generateAiSynthesis } from "./synthesizer.ts";
+import { gatherTrustSignals, trustFindings, trustCoverage, trustSummary } from "./trust.ts";
 import { metadata, findings as kbFindings, renderTemplate } from "./knowledge/index.ts";
 
 export const SOURCE_LIMIT = 20_000;
@@ -65,8 +66,9 @@ function pickSecurityHeaders(headers) {
  * report: one finding explaining the wall, and a verdict that covers only what
  * was actually observable (address, transport, response headers).
  */
-function buildLimitedScan(page, wall, targetHost) {
+function buildLimitedScan(page, wall, targetHost, trust) {
   const vendor = wall.vendor || "the site";
+  const httpsWorked = page.url.startsWith("https:") && page.status > 0;
   const finding = {
     id: "SEC_BOT_WALL",
     legacyId: "bot-wall",
@@ -93,7 +95,8 @@ function buildLimitedScan(page, wall, targetHost) {
     nerd: `HTTP ${page.status} challenge page (${wall.reason || "unnamed vendor"}).`
   };
 
-  const { score, verdict, verdictDetails, counts, vectors } = calculateRiskScore([finding], {
+  const findings = [finding, ...trustFindings(trust, httpsWorked)];
+  const { score, verdict, verdictDetails, counts, vectors } = calculateRiskScore(findings, {
     trackers: []
   });
 
@@ -125,7 +128,7 @@ function buildLimitedScan(page, wall, targetHost) {
     counts,
     vectors,
     aiSynthesis,
-    findings: [finding],
+    findings,
     policies: [],
     termsFindings: [],
     chain: page.chain || [],
@@ -138,8 +141,10 @@ function buildLimitedScan(page, wall, targetHost) {
       trackers: "blocked",
       privacyPolicy: "blocked",
       termsOfService: "blocked",
-      browserBehavior: "blocked"
+      browserBehavior: "blocked",
+      ...trustCoverage(trust, httpsWorked)
     },
+    trust: trustSummary(trust, httpsWorked),
     botWall: { blocked: true, vendor, status: page.status, reason: wall.reason || "" },
     kbVersion: metadata.version,
     analysis: { trackers: [], scripts: {}, forms: {}, iframes: {}, browser: { status: "skipped" } }
@@ -172,8 +177,15 @@ export async function runFullScan(targetInput, options = {}) {
       // Keep the first response; the limited scan below explains the wall.
     }
   }
+  // Trust signals: the certificate records in the public transparency logs, the
+  // domain's own registration record, and any independent review profile. They
+  // come from plain public requests and do not depend on page content, so a
+  // site that blocks the scanner still gets them.
+  const httpsWorked = page.url.startsWith("https:") && page.status > 0;
+  const trust = await gatherTrustSignals(targetHost);
+
   if (wall.blocked) {
-    return buildLimitedScan(page, wall, targetHost);
+    return buildLimitedScan(page, wall, targetHost, trust);
   }
 
   // Layer C: Static Document Analysis
@@ -193,7 +205,8 @@ export async function runFullScan(targetInput, options = {}) {
   const allFindings = [
     ...staticResult.findings,
     ...headerFindings,
-    ...termsFindings
+    ...termsFindings,
+    ...trustFindings(trust, httpsWorked)
   ];
 
   // If browser analysis found additional runtime issues, incorporate findings from knowledge base
@@ -259,7 +272,8 @@ export async function runFullScan(targetInput, options = {}) {
     trackers: "completed",
     privacyPolicy: hasPrivacy ? "completed" : (policies.some(p => p.kind.includes("Privacy")) ? "unreachable" : "not_found"),
     termsOfService: hasTerms ? "completed" : (policies.some(p => p.kind.includes("Terms")) ? "unreachable" : "not_found"),
-    browserBehavior: browserResult.status
+    browserBehavior: browserResult.status,
+    ...trustCoverage(trust, httpsWorked)
   };
 
   const aiSynthesis = generateAiSynthesis({
@@ -294,6 +308,7 @@ export async function runFullScan(targetInput, options = {}) {
     chain: page.chain || [],
     headers: secHeaders,
     source: page.html.slice(0, SOURCE_LIMIT),
+    trust: trustSummary(trust, httpsWorked),
 
     // Enriched modern schema fields
     coverage,

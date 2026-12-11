@@ -12,7 +12,11 @@ const CHIPS = [
   ['trackers', 'Tracker Detection'],
   ['privacyPolicy', 'Privacy Policy'],
   ['termsOfService', 'Terms of Service'],
-  ['browserBehavior', 'Browser Behavior']
+  ['browserBehavior', 'Browser Behavior'],
+  ['tlsCertificate', 'TLS Certificate'],
+  ['certificateLog', 'Certificate Log'],
+  ['domainRegistry', 'Domain Registry'],
+  ['reviews', 'Independent Reviews']
 ];
 
 function chip(state) {
@@ -50,7 +54,7 @@ export default function ScanExtras({ scan, score, verdict, mode = 'nerd' }) {
       {scan.findings?.length > 0 && (
         <ScoreLedger findings={scan.findings} score={score} verdict={verdict} mode={mode} />
       )}
-      <TechnicalDetails headers={scan.headers} chain={scan.chain} />
+      <TechnicalDetails headers={scan.headers} chain={scan.chain} trust={scan.trust} />
     </div>
   );
 }

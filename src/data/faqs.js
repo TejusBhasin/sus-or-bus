@@ -56,7 +56,7 @@ export const faqCategories = [
     id: 'url',
     title: 'Website & URL checks',
     items: [
-      { q: 'What happens when I submit a URL?', a: 'The page is fetched server-side and inspected: the redirect chain, HTTPS and security headers, third-party trackers, forms and where they submit, inline script obfuscation, the shape of the address itself, and the site\'s own terms and privacy pages.' },
+      { q: 'What happens when I submit a URL?', a: 'The page is fetched server-side and inspected: the redirect chain, HTTPS and security headers, third-party trackers, forms and where they submit, inline script obfuscation, the shape of the address itself, and the site\'s own terms and privacy pages. It also reads the public certificate transparency logs, the domain\'s own registration record and any independent review profile, and says plainly when one of those could not be read.' },
       { q: 'Why is the live preview blank?', a: 'Some websites block embedding in iframes (banks and social networks often do). The analysis still works — use the "Open site" link if you need to view it.' },
       { q: 'Can it detect phishing sites?', a: 'Yes — fake login pages, lookalike domains, and credential-harvesting forms are among the strongest signals it looks for.' },
       { q: 'Does it detect malicious downloads?', a: 'It flags the structures that usually carry them — obfuscated scripts, automatic forwards, credential forms that submit elsewhere, lookalike addresses — but nothing is downloaded, opened or executed, so the contents of a download link itself are never inspected.' },
