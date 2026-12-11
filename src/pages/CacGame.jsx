@@ -75,7 +75,7 @@ export default function CacGame() {
       <main className="w-full max-w-md mx-auto px-5 py-8 flex-1 flex flex-col">
         <div className="flex items-center justify-between mb-6">
           <Link
-            to={fromBooth ? '/caclinks' : '/'}
+            to={fromBooth ? '/quicklinks' : '/'}
             className="inline-flex items-center gap-1.5 min-h-11 text-xs text-muted-foreground"
           >
             <ArrowLeft className="w-4 h-4" />
