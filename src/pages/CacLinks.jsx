@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { Home as HomeIcon, Puzzle, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Home as HomeIcon, Puzzle, ShieldAlert, ShieldCheck, Play } from 'lucide-react';
 import LinkButton from '@/components/susbus/LinkButton';
 import { useLanguage } from '@/lib/i18n';
 
@@ -74,7 +75,14 @@ export default function CacLinks() {
           />
         </div>
 
-        <div className="mt-auto pt-12 text-center text-xs font-mono text-muted-foreground">susorbus.com</div>
+        <Link
+          to="/caclinks/play"
+          className="mt-6 flex-1 min-h-32 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/15 transition-colors"
+        >
+          <Play className="w-6 h-6 text-emerald-500 dark:text-emerald-400" />
+          <span className="text-2xl font-black tracking-tight">Play The Game</span>
+          <span className="text-xs text-muted-foreground">Three real sites. Can you call them?</span>
+        </Link>
       </main>
     </div>
   );

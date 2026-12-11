@@ -1,0 +1,102 @@
+import React, { useEffect, useState } from 'react';
+import { base44 } from '@/api/base44Client';
+import { Trophy, Loader2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+export default function Leaderboard({ score, correct }) {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [name, setName] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const [mine, setMine] = useState(null);
+
+  const load = async () => {
+    const page = await base44.entities.GameScore.list({ sort: '-score', limit: 10 });
+    setRows(page.items || page);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const submit = async () => {
+    if (sending || !name.trim()) return;
+    setError('');
+    setSending(true);
+    try {
+      const res = await base44.functions.invoke('submitScore', { name, score, correct });
+      if (res.data?.error) {
+        setError('That name cannot go on the board. Try another.');
+        return;
+      }
+      setMine(res.data.id);
+      await load();
+    } catch (e) {
+      const reason = e?.response?.data?.error;
+      const rejected = reason === 'name_rejected' || reason === 'name_length' || reason === 'name_characters';
+      setError(rejected ? 'That name cannot go on the board. Try another.' : 'Could not save your score. Try again.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="mt-8">
+      {mine ? (
+        <p className="text-center text-xs text-emerald-600 dark:text-emerald-400">You are on the board.</p>
+      ) : (
+        <div className="flex gap-2">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={16}
+            placeholder="Your name"
+            className="flex-1 min-h-11 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:ring-1 focus:ring-ring"
+          />
+          <button
+            onClick={submit}
+            disabled={sending || !name.trim()}
+            className="inline-flex items-center gap-2 min-h-11 px-4 rounded-lg bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50"
+          >
+            {sending && <Loader2 className="w-4 h-4 animate-spin" />}
+            Save
+          </button>
+        </div>
+      )}
+      {error && <p className="mt-2 text-xs text-red-500 dark:text-red-400">{error}</p>}
+
+      <div className="mt-5 rounded-xl border border-border bg-card/60 overflow-hidden">
+        <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border">
+          <Trophy className="w-4 h-4 text-amber-500" />
+          <span className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Leaderboard</span>
+        </div>
+        {loading ? (
+          <div className="flex justify-center py-6">
+            <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+          </div>
+        ) : rows.length === 0 ? (
+          <p className="px-4 py-6 text-center text-xs text-muted-foreground">No scores yet. Be the first.</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {rows.map((row, i) => (
+              <li
+                key={row.id}
+                className={cn(
+                  'flex items-center gap-3 px-4 py-2.5 text-sm',
+                  row.id === mine && 'bg-emerald-500/10'
+                )}
+              >
+                <span className="w-5 font-mono text-xs text-muted-foreground">{i + 1}</span>
+                <span className="flex-1 truncate">{row.name}</span>
+                <span className="font-mono text-xs text-muted-foreground">{row.correct ?? 0}/6</span>
+                <span className="font-mono text-sm font-semibold">{row.score}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,45 @@
+{
+  "name": "GameScore",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Display name the player chose"
+    },
+    "score": {
+      "type": "number",
+      "description": "Points earned in one run of the game"
+    },
+    "correct": {
+      "type": "number",
+      "description": "Correct picks out of six"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional note about this score, up to 1000 characters"
+    }
+  },
+  "required": [
+    "name",
+    "score"
+  ],
+  "rls": {
+    "read": {},
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

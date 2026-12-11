@@ -24,6 +24,7 @@ const Privacy = lazy(() => import('@/pages/Privacy'));
 const Faq = lazy(() => import('@/pages/Faq'));
 const Extension = lazy(() => import('@/pages/Extension'));
 const CacLinks = lazy(() => import('@/pages/CacLinks'));
+const CacGame = lazy(() => import('@/pages/CacGame'));
 const History = lazy(() => import('@/pages/History'));
 const Dashboard = lazy(() => import('@/pages/Dashboard'));
 const Admin = lazy(() => import('@/pages/Admin'));
@@ -83,6 +84,7 @@ const AnimatedRoutes = () => {
             <Route path="/FAQ" element={<Faq />} />
             <Route path="/extension" element={<Extension />} />
             <Route path="/caclinks" element={<CacLinks />} />
+            <Route path="/caclinks/play" element={<CacGame />} />
             <Route path="/history" element={<History />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/account" element={<Account />} />
