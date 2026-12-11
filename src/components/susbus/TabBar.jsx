@@ -15,8 +15,8 @@ export default function TabBar() {
   const navigate = useNavigate();
   const { t } = useLanguage();
 
-  // Full-page legal documents read without the tab bar
-  if (pathname.startsWith('/terms') || pathname.startsWith('/privacy')) return null;
+  // Full-page legal documents and the hidden link page read without the tab bar
+  if (pathname.startsWith('/terms') || pathname.startsWith('/privacy') || pathname.startsWith('/caclinks')) return null;
 
   return (
     <nav

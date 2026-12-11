@@ -33,8 +33,12 @@ const DOC_ACCEPT = '.pdf,.txt,.md,.doc,.docx,.rtf,.html,.csv,.json';
 export default function Home() {
   const navigate = useNavigate();
   const { t } = useLanguage();
-  const [content, setContent] = useState('');
-  const [inputType, setInputType] = useState('url');
+  // A link can arrive with the check pre-filled: /?type=url&content=...
+  const [content, setContent] = useState(() => new URLSearchParams(window.location.search).get('content') || '');
+  const [inputType, setInputType] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('type');
+    return inputTypes.some((type) => type.id === requested) ? requested : 'url';
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [docFile, setDocFile] = useState(null);
