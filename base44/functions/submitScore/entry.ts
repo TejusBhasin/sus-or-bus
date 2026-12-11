@@ -51,6 +51,9 @@ export default async function(req) {
     const rawName = String(body.name || '').trim().replace(/\s+/g, ' ');
     const score = Number(body.score);
     const correct = Number(body.correct);
+    const mode = ['easy', 'medium', 'hard'].includes(body.mode) ? body.mode : 'medium';
+    const rawTime = Number(body.time);
+    const time = Number.isFinite(rawTime) ? Math.min(3600, Math.max(0, Math.round(rawTime))) : 0;
 
     if (rawName.length < 2 || rawName.length > 16) {
       return Response.json({ error: 'name_length' }, { status: 400 });
@@ -74,7 +77,9 @@ export default async function(req) {
     const record = await base44.asServiceRole.entities.GameScore.create({
       name: rawName,
       score: Math.round(score),
-      correct: Math.round(correct)
+      correct: Math.round(correct),
+      mode,
+      time
     });
 
     return Response.json({ id: record.id });

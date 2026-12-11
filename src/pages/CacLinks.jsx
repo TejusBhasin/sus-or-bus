@@ -76,7 +76,7 @@ export default function CacLinks() {
         </div>
 
         <Link
-          to="/caclinks/play"
+          to="/caclinks/play?booth=1"
           className="mt-6 flex-1 min-h-32 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/15 transition-colors"
         >
           <Play className="w-6 h-6 text-emerald-500 dark:text-emerald-400" />

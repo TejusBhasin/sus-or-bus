@@ -14,6 +14,25 @@
       "type": "number",
       "description": "Correct picks out of six"
     },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "easy",
+        "medium",
+        "hard"
+      ],
+      "enumColors": [
+        "green",
+        "yellow",
+        "red"
+      ],
+      "default": "medium",
+      "description": "Difficulty the run was played on"
+    },
+    "time": {
+      "type": "number",
+      "description": "Seconds the run took"
+    },
     "description": {
       "type": "string",
       "maxLength": 1000,

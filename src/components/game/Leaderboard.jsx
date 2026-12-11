@@ -3,7 +3,9 @@ import { base44 } from '@/api/base44Client';
 import { Trophy, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export default function Leaderboard({ score, correct }) {
+const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+export default function Leaderboard({ score, correct, time, mode }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
@@ -12,21 +14,26 @@ export default function Leaderboard({ score, correct }) {
   const [mine, setMine] = useState(null);
 
   const load = async () => {
-    const page = await base44.entities.GameScore.list({ sort: '-score', limit: 10 });
-    setRows(page.items || page);
+    const page = await base44.entities.GameScore.list({ sort: '-score', limit: 50 });
+    const items = (page.items || page)
+      .filter((row) => (row.mode || 'medium') === mode)
+      .sort((a, b) => b.score - a.score || (a.time ?? 9999) - (b.time ?? 9999))
+      .slice(0, 10);
+    setRows(items);
     setLoading(false);
   };
 
   useEffect(() => {
+    setLoading(true);
     load();
-  }, []);
+  }, [mode]);
 
   const submit = async () => {
     if (sending || !name.trim()) return;
     setError('');
     setSending(true);
     try {
-      const res = await base44.functions.invoke('submitScore', { name, score, correct });
+      const res = await base44.functions.invoke('submitScore', { name, score, correct, time, mode });
       if (res.data?.error) {
         setError('That name cannot go on the board. Try another.');
         return;
@@ -77,7 +84,7 @@ export default function Leaderboard({ score, correct }) {
             <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
           </div>
         ) : rows.length === 0 ? (
-          <p className="px-4 py-6 text-center text-xs text-muted-foreground">No scores yet. Be the first.</p>
+          <p className="px-4 py-6 text-center text-xs text-muted-foreground">No scores in this mode yet. Be the first.</p>
         ) : (
           <ul className="divide-y divide-border">
             {rows.map((row, i) => (
@@ -91,7 +98,8 @@ export default function Leaderboard({ score, correct }) {
                 <span className="w-5 font-mono text-xs text-muted-foreground">{i + 1}</span>
                 <span className="flex-1 truncate">{row.name}</span>
                 <span className="font-mono text-xs text-muted-foreground">{row.correct ?? 0}/6</span>
-                <span className="font-mono text-sm font-semibold">{row.score}</span>
+                <span className="font-mono text-xs text-muted-foreground">{row.time ? fmt(row.time) : '--:--'}</span>
+                <span className="w-10 text-right font-mono text-sm font-semibold">{row.score}</span>
               </li>
             ))}
           </ul>
