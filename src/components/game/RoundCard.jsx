@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShieldAlert, ShieldCheck, Check, X } from 'lucide-react';
+import { ShieldAlert, ShieldCheck, Check, X, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TERM_HELP } from '@/components/game/gameData';
 
@@ -28,9 +28,9 @@ export default function RoundCard({ question, step, verdict, reasonId, isLast, o
                     aria-label={`What ${label} means`}
                     aria-expanded={openHelp === label}
                     onClick={() => setOpenHelp(openHelp === label ? null : label)}
-                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-border text-[10px] font-bold leading-none text-muted-foreground transition-colors hover:text-foreground"
+                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    i
+                    <Info className="h-3.5 w-3.5" strokeWidth={2.2} />
                   </button>
                 )}
               </span>
