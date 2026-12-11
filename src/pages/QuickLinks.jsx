@@ -10,7 +10,7 @@ const BUS_EXAMPLE = 'https://www.wikipedia.org';
 
 const exampleLink = (url) => `/?type=url&content=${encodeURIComponent(url)}`;
 
-export default function CacLinks() {
+export default function QuickLinks() {
   const { t } = useLanguage();
 
   // A hidden page: nothing links here, and search engines are told to skip it.
