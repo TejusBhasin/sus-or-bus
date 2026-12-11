@@ -17,6 +17,7 @@ export default function Footer() {
           <Link to="/terms" className={linkClass}>{t('footer_terms')}</Link>
           <Link to="/privacy" className={linkClass}>{t('footer_privacy')}</Link>
           <Link to="/FAQ" className={linkClass}>FAQ</Link>
+          <Link to="/caclinks/play" className={linkClass}>Play the game</Link>
           <button
             type="button"
             onClick={() => window.dispatchEvent(new Event('sb:cookie-settings'))}

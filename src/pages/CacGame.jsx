@@ -78,6 +78,7 @@ export default function CacGame() {
             step={verdict ? 'reason' : 'verdict'}
             verdict={verdict}
             reasonId={reasonId}
+            isLast={index + 1 === QUESTIONS.length}
             onVerdict={setVerdict}
             onReason={answerReason}
             onNext={next}

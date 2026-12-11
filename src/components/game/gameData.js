@@ -5,6 +5,25 @@
 
 export const MAX_SCORE = 450;
 
+// Plain-language explainers for the evidence rows, so the game teaches the
+// terms instead of assuming them.
+export const TERM_HELP = {
+  Address:
+    'The name part of a link, like example.com. Short, ordinary names are hard to fake convincingly; long ones full of dashes and numbers are the shape generated scam domains take.',
+  Connection:
+    'HTTPS means the page is encrypted, so what you send cannot be read on the way. The certificate is the site\u2019s ID card, and HSTS is the instruction that tells the browser to always come back encrypted.',
+  Trackers:
+    'Small scripts from other companies that watch what visitors click. One or two is normal on the modern web; four or more is worth knowing about.',
+  'Independent reviews':
+    'Ratings on a review site the business does not control. No profile means there is no outside track record, in either direction.',
+  'Domain registered':
+    'When the address was first bought. Scam sites are usually days or weeks old, because they are thrown away once they get reported.',
+  'Browser protections':
+    'Extra instructions a server sends to the browser. Content-Security-Policy limits what code the page may run, HSTS forces encryption, Referrer-Policy limits what other sites learn about you. Missing ones are common and are not a scam sign on their own.',
+  'Certificate log':
+    'A public record of every certificate ever issued for a domain. If the newest one has expired, the site may have stopped renewing it.'
+};
+
 export const QUESTIONS = [
   {
     host: 'openlibrary.org',
