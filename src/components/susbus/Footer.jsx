@@ -17,6 +17,13 @@ export default function Footer() {
           <Link to="/terms" className={linkClass}>{t('footer_terms')}</Link>
           <Link to="/privacy" className={linkClass}>{t('footer_privacy')}</Link>
           <Link to="/FAQ" className={linkClass}>FAQ</Link>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('sb:cookie-settings'))}
+            className={linkClass}
+          >
+            Cookie settings
+          </button>
           <Link to="/extension" className={linkClass}>Extension</Link>
           <a
             href="https://apps.apple.com/nz/app/sus-or-bus/id6808757038"

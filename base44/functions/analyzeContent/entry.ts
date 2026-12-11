@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { normalizeUrl, safeFetch } from '../../shared/urlSafety.ts';
 import { looksBinary, transcribeUploadedFile } from '../../shared/fileText.ts';
 import { runFullScan } from '../../shared/scan/site.ts';
+import { gatherTrustSignals, trustFindings } from '../../shared/scan/trust.ts';
 import {
   findPolicyLinks,
   analyzeDomain,
@@ -364,6 +365,16 @@ export default async function(req) {
       }
 
       findings.push(...analyzeDomain(norm.host, isHttps, url));
+
+      // Certificate, registry and review checks run on this path too, so a scan
+      // that fell back to the basic pipeline still reports them instead of
+      // quietly dropping the trust signals.
+      try {
+        const trust = await gatherTrustSignals(norm.host);
+        findings.push(...trustFindings(trust, isHttps));
+      } catch (e) {
+        console.log('trust signals unavailable:', String(e && e.message));
+      }
 
       if (pageHtml) {
         sourceCode = pageHtml.slice(0, 20000);

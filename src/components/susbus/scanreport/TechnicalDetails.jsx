@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 
 function day(iso) {
   const t = Date.parse(iso);
@@ -45,22 +46,36 @@ function TrustBlock({ trust }) {
             : reg.status}
         </Row>
         {reviews.sources && reviews.sources.length > 0 ? (
-          reviews.sources.map((s) => (
-            <div key={s.url} className="text-xs">
-              <span className="font-mono font-bold text-foreground">{s.name}:</span>{' '}
-              <span className="font-mono text-muted-foreground">
-                {Number(s.rating).toFixed(1)}/5 from {Number(s.reviews).toLocaleString('en-US')} reviews —{' '}
-              </span>
-              <a
-                href={s.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-mono text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
-              >
-                read them
-              </a>
-            </div>
-          ))
+          <>
+            {reviews.sources.map((s) => (
+              <div key={s.url} className="text-xs">
+                <span className="font-mono font-bold text-foreground">{s.name}:</span>{' '}
+                <span className="font-mono text-muted-foreground">
+                  {Number(s.rating).toFixed(1)}/5 from {Number(s.reviews).toLocaleString('en-US')} reviews —{' '}
+                </span>
+                <a
+                  href={s.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
+                >
+                  read them
+                </a>
+                {' · '}
+                <Link
+                  to={`/?type=url&content=${encodeURIComponent(s.url)}`}
+                  className="font-mono text-foreground underline decoration-dotted underline-offset-2"
+                >
+                  check it first
+                </Link>
+              </div>
+            ))}
+            <p className="pt-1 text-[11px] leading-relaxed text-amber-600 dark:text-amber-400">
+              {reviews.sources[0].name} is a third-party review site we do not control, and it may or may not be safe
+              itself. Check it before you visit it: "check it first" opens a scan of that exact address already filled
+              in, so all you have to do is press Run check.
+            </p>
+          </>
         ) : (
           <Row label="Reviews">{reviews.status || 'no independent review profile found'}</Row>
         )}
