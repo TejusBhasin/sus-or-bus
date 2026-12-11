@@ -22,7 +22,7 @@ const steps = [
   },
   {
     title: 'Hit "Run the check"',
-    text: 'Fresh scans take a few seconds. Links someone checked in the last week come back instantly from the shared cache.'
+    text: 'A scan takes a few seconds. Every check runs fresh — the engine is rule-based, so nothing is cached and nothing is guessed.'
   },
   {
     title: 'Read the verdict',

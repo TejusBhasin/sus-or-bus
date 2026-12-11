@@ -30,7 +30,7 @@ const sections = [
   },
   {
     h: '6. Third-Party Services',
-    p: 'The Service integrates with third-party providers for AI analysis and website fetching. These providers have their own privacy policies that govern how they handle data.'
+    p: 'The Service uses third-party providers for website fetching and hosting. No AI provider receives your content: the analysis is a fixed rule engine. These providers have their own privacy policies that govern how they handle data.'
   },
   {
     h: '7. Your Rights',
