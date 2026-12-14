@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
 import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
@@ -17,13 +17,14 @@ import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
 import Mfa from '@/pages/Mfa';
 import Account from '@/pages/Account';
+// Loaded up front too, because the footer links to them from every page
+import Extension from '@/pages/Extension';
+import Terms from '@/pages/Terms';
+import Privacy from '@/pages/Privacy';
+import Faq from '@/pages/Faq';
 // Add page imports here (lazy-loaded so the app opens fast)
 const Home = lazy(() => import('./pages/Home'));
 const Report = lazy(() => import('@/pages/Report'));
-const Terms = lazy(() => import('@/pages/Terms'));
-const Privacy = lazy(() => import('@/pages/Privacy'));
-const Faq = lazy(() => import('@/pages/Faq'));
-const Extension = lazy(() => import('@/pages/Extension'));
 const QuickLinks = lazy(() => import('@/pages/QuickLinks'));
 const CacGame = lazy(() => import('@/pages/CacGame'));
 const History = lazy(() => import('@/pages/History'));
@@ -102,6 +103,23 @@ const AnimatedRoutes = () => {
 
 
 function App() {
+  // Fetch the rest of the pages in the background, so tapping one later is instant.
+  useEffect(() => {
+    const prefetch = () => {
+      import('./pages/Report');
+      import('./pages/QuickLinks');
+      import('./pages/CacGame');
+      import('./pages/History');
+      import('./pages/Dashboard');
+      import('./pages/Admin');
+    };
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(prefetch, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = setTimeout(prefetch, 1500);
+    return () => clearTimeout(id);
+  }, []);
 
   return (
     <ThemeProvider>
