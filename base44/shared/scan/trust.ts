@@ -9,16 +9,23 @@
 import { probeCertificateLog } from './tls.ts';
 import { probeRegistration, registrableDomain } from './registry.ts';
 import { probeReviews } from './reviews.ts';
+import {
+  corroborateUrl,
+  corroborationFindings,
+  corroborationCoverage,
+  corroborationSummary
+} from './corroborate.ts';
 
 function tolerate(promise) {
   return promise.catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
 }
 
-export async function gatherTrustSignals(hostname) {
-  const [firstLog, registration, reviews] = await Promise.all([
+export async function gatherTrustSignals(hostname, fullUrl) {
+  const [firstLog, registration, reviews, corroboration] = await Promise.all([
     tolerate(probeCertificateLog(hostname)),
     tolerate(probeRegistration(hostname)),
-    tolerate(probeReviews(hostname))
+    tolerate(probeReviews(hostname)),
+    tolerate(corroborateUrl(fullUrl || `https://${hostname}/`))
   ]);
   // A certificate is usually issued to the bare domain (example.com), not to
   // the www host, so an empty result is asked again for the registrable domain.
@@ -30,7 +37,7 @@ export async function gatherTrustSignals(hostname) {
       if (retry.ok && retry.certificates > 0) certificateLog = retry;
     }
   }
-  return { hostname, certificateLog, registration, reviews };
+  return { hostname, certificateLog, registration, reviews, corroboration };
 }
 
 function mk(f) {
@@ -306,6 +313,7 @@ function reviewFindings(trust) {
 export function trustFindings(trust, httpsWorked) {
   if (!trust) return [];
   const out = [];
+  out.push(...corroborationFindings(trust.corroboration));
   const cert = certificateFinding(trust, httpsWorked);
   if (cert) out.push(cert);
   const age = domainAgeFinding(trust);
@@ -320,7 +328,8 @@ export function trustCoverage(trust, httpsWorked) {
     tlsCertificate: httpsWorked ? 'completed' : 'not_found',
     certificateLog: trust && trust.certificateLog && trust.certificateLog.ok ? 'completed' : 'unavailable',
     domainRegistry: trust && trust.registration && trust.registration.ok ? 'completed' : 'unavailable',
-    reviews: trust && trust.reviews && trust.reviews.ok ? 'completed' : 'not_found'
+    reviews: trust && trust.reviews && trust.reviews.ok ? 'completed' : 'not_found',
+    ...corroborationCoverage(trust && trust.corroboration)
   };
 }
 
@@ -353,6 +362,7 @@ export function trustSummary(trust, httpsWorked) {
       status: reviews.ok ? 'read' : `no profile found: ${(reviews.unavailable || []).map((u) => u.reason).join('; ') || 'not reachable'}`,
       sources: (reviews.sources || []).map((s) => ({ name: s.source, rating: s.rating, reviews: s.reviews, url: s.url })),
       unavailable: reviews.unavailable || []
-    }
+    },
+    corroboration: corroborationSummary(trust.corroboration)
   };
 }

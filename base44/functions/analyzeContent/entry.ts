@@ -3,6 +3,7 @@ import { normalizeUrl, safeFetch } from '../../shared/urlSafety.ts';
 import { looksBinary, transcribeUploadedFile } from '../../shared/fileText.ts';
 import { runFullScan } from '../../shared/scan/site.ts';
 import { gatherTrustSignals, trustFindings } from '../../shared/scan/trust.ts';
+import { corroborateMessage, messageCorroborationFindings } from '../../shared/scan/corroborate.ts';
 import {
   findPolicyLinks,
   analyzeDomain,
@@ -426,7 +427,7 @@ export default async function(req) {
       // that fell back to the basic pipeline still reports them instead of
       // quietly dropping the trust signals.
       try {
-        const trust = await gatherTrustSignals(norm.host);
+        const trust = await gatherTrustSignals(norm.host, url);
         findings.push(...trustFindings(trust, isHttps));
       } catch (e) {
         console.log('trust signals unavailable:', String(e && e.message));
@@ -546,6 +547,20 @@ export default async function(req) {
     } else {
       // 'text' and 'email'
       findings.push(...analyzeTextContent(content, inputType));
+      // Independent sources: every link in the message against the public
+      // phishing feed, and the claimed sender's own mail records in public DNS.
+      try {
+        const corroboration = await corroborateMessage(content);
+        const confirmed = messageCorroborationFindings(corroboration);
+        // A confirmed phishing link makes "the links look ordinary" untrue.
+        if (confirmed.some((f) => f.critical)) {
+          const idx = findings.findIndex((f) => f.title === 'Links use ordinary secure addresses');
+          if (idx !== -1) findings.splice(idx, 1);
+        }
+        findings.push(...confirmed);
+      } catch (e) {
+        console.log('message corroboration unavailable:', String(e && e.message));
+      }
     }
 
     // --- score, summarize, save ---

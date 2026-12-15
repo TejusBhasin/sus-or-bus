@@ -128,9 +128,15 @@ export default function CookieConsent() {
   if (choice !== null) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[9999] p-3 pb-safe-nav">
-      <div className="mx-auto max-w-md rounded-2xl border border-border bg-card/95 backdrop-blur p-4 shadow-2xl">
-        <p className="text-sm font-semibold">Cookies on Sus or Bus</p>
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" aria-hidden="true" />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cookie-consent-title"
+        className="relative w-full max-w-md max-h-[85vh] overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl"
+      >
+        <p id="cookie-consent-title" className="text-base font-semibold">Cookies on Sus or Bus</p>
         <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
           We store cookies that keep you signed in, plus optional ones that show us how the site is used. New York
           privacy law lets you accept or decline the optional ones, and change your mind later from Cookie settings.

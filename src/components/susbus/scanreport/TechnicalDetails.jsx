@@ -31,6 +31,10 @@ function TrustBlock({ trust }) {
         .join(' • ')
     : cert.status;
   const regRead = String(reg.status || '').startsWith('read');
+  const corr = trust.corroboration || {};
+  const feed = corr.phishingFeed || {};
+  const archive = corr.webArchive || {};
+  const mail = corr.mailRecords || {};
   return (
     <div className="mt-3 rounded-lg border border-border bg-card p-4">
       <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
@@ -45,6 +49,25 @@ function TrustBlock({ trust }) {
             ? `${reg.domain} registered ${day(reg.registered)}${reg.ageDays !== null && reg.ageDays !== undefined ? ` (${reg.ageDays} days ago)` : ''}${reg.registrar ? ` via ${reg.registrar}` : ''}`
             : reg.status}
         </Row>
+        {corr.domain && (
+          <>
+            <Row label="Phishing feed">
+              {feed.hit
+                ? `listed right now: ${feed.hit}`
+                : String(feed.status || '').startsWith('checked')
+                  ? `not listed (${Number(feed.entries || 0).toLocaleString('en-US')} addresses checked ${day(feed.checkedAt)})`
+                  : feed.status}
+            </Row>
+            <Row label="Web archive">
+              {archive.status === 'captured' ? `first capture ${day(archive.firstCapture)}` : archive.status}
+            </Row>
+            <Row label="Mail records">
+              {String(mail.status || '').startsWith('read')
+                ? `${mail.mailServers} mail server record${mail.mailServers === 1 ? '' : 's'} • SPF ${mail.spf ? 'published' : 'not published'} • DMARC ${mail.dmarcPolicy || 'not published'}`
+                : mail.status}
+            </Row>
+          </>
+        )}
         {reviews.sources && reviews.sources.length > 0 ? (
           <>
             {reviews.sources.map((s) => (
@@ -82,7 +105,9 @@ function TrustBlock({ trust }) {
       </div>
       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
         Certificate records come from the public certificate transparency logs, registration from the domain's own
-        registry record (RDAP), and reviews from the review site's public page. No reputation vendor or API key is used.
+        registry record (RDAP), and reviews from the review site's public page. The phishing feed is OpenPhish's public
+        list, mail records are read over public DNS, and the archive dates come from the Internet Archive. No reputation
+        vendor or API key is used.
       </p>
     </div>
   );

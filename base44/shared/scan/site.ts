@@ -182,7 +182,7 @@ export async function runFullScan(targetInput, options = {}) {
   // come from plain public requests and do not depend on page content, so a
   // site that blocks the scanner still gets them.
   const httpsWorked = page.url.startsWith("https:") && page.status > 0;
-  const trust = await gatherTrustSignals(targetHost);
+  const trust = await gatherTrustSignals(targetHost, page.url);
 
   if (wall.blocked) {
     return buildLimitedScan(page, wall, targetHost, trust);
