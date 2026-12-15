@@ -216,10 +216,24 @@ export default async function(req) {
         const blocked = scan.coverage?.staticHtml === 'blocked';
         const summaries = blocked ? blockedSummaries(scan) : buildSummaries(points, verdict, seed, phrases, 'site');
         const trackers = scan.analysis.trackers || [];
+        const forms = scan.analysis.forms || [];
+        // Named field types the page asks for, so the detailed report can list them.
+        const collectedFromForms = [];
+        for (const form of forms) {
+          for (const input of form.inputs || []) {
+            const label =
+              input === 'password' ? 'Password (login form)'
+                : input === 'email' ? 'Email address'
+                  : input === 'tel' ? 'Phone number'
+                    : null;
+            if (label && !collectedFromForms.includes(label)) collectedFromForms.push(label);
+          }
+        }
         const details = {
           ...emptyDetails(),
           title: '',
           trackers: trackers.map((t) => t.provider || t.domain || String(t)),
+          dataCollected: collectedFromForms,
           redFlags: points.filter((p) => p.severity === 'bad').map((p) => p.title),
           greenFlags: points.filter((p) => p.severity === 'good').map((p) => p.title)
         };
@@ -292,6 +306,30 @@ export default async function(req) {
           headers: scan.headers,
           chain: scan.chain || [],
           trackers: details.trackers,
+          services: (scan.analysis?.trackers || []).map((t) => ({
+            provider: t.provider || '',
+            domain: t.domain || '',
+            category: t.category || '',
+            isTracker: !!t.isTracker,
+            confidence: t.confidence || '',
+            description: t.description || ''
+          })),
+          scripts: scan.analysis?.scripts || null,
+          forms: (scan.analysis?.forms || []).map((f) => ({
+            method: f.method || '',
+            action: f.action || '',
+            destinationUrl: f.destinationUrl || '',
+            isCrossOrigin: !!f.isCrossOrigin,
+            isInsecure: !!f.isInsecure,
+            hasPassword: !!f.hasPassword,
+            inputs: f.inputs || []
+          })),
+          iframes: (scan.analysis?.iframes || []).map((f) => ({
+            src: f.src || '',
+            frameHost: f.frameHost || '',
+            isThirdParty: !!f.isThirdParty,
+            sandbox: !!f.sandbox
+          })),
           trust: scan.trust || null,
           findings: scan.findings.map((f) => ({
             title: f.title,

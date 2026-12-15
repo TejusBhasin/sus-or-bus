@@ -9,6 +9,7 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import TabBar from './components/susbus/TabBar';
 import CookieConsent from './components/susbus/CookieConsent';
+import AccountSync from './components/AccountSync';
 // Loaded up front so tapping Settings or a sign-in button opens instantly
 import Settings from '@/pages/Settings';
 import Login from '@/pages/Login';
@@ -60,6 +61,7 @@ const AuthenticatedApp = () => {
   return (
     <>
       <AnimatedRoutes />
+      <AccountSync />
       <TabBar />
     </>
   );

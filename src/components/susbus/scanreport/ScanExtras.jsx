@@ -4,6 +4,7 @@ import RiskVectors from './RiskVectors';
 import KeyObservations from './KeyObservations';
 import ScoreLedger from './ScoreLedger';
 import TechnicalDetails from './TechnicalDetails';
+import NerdEvidence from './NerdEvidence';
 
 const CHIPS = [
   ['staticHtml', 'Static HTML'],
@@ -54,6 +55,7 @@ export default function ScanExtras({ scan, score, verdict, mode = 'nerd' }) {
       {scan.findings?.length > 0 && (
         <ScoreLedger findings={scan.findings} score={score} verdict={verdict} mode={mode} />
       )}
+      {mode !== 'simple' && <NerdEvidence scan={scan} />}
       <TechnicalDetails headers={scan.headers} chain={scan.chain} trust={scan.trust} />
     </div>
   );
