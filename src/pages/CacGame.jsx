@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Play, Timer } from 'lucide-react';
 import RoundCard from '@/components/game/RoundCard';
 import Leaderboard from '@/components/game/Leaderboard';
 import PrizeScreen from '@/components/game/PrizeScreen';
 import { MODES, MAX_SCORE } from '@/components/game/gameData';
+import { buildReasons, TAGLINE_TOTAL } from '@/components/game/taglines';
 
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
@@ -23,6 +24,13 @@ export default function CacGame() {
   const mode = MODES.find((m) => m.id === modeId) || MODES[1];
   const questions = mode.questions;
   const question = questions[index];
+
+  // The reasons for each round are generated from that round's own evidence,
+  // with two decoys the evidence rules out. Authored reasons stay as a fallback.
+  const card = useMemo(() => {
+    const generated = buildReasons(question);
+    return generated ? { ...question, reasons: generated.reasons, correctReason: generated.correctReason } : question;
+  }, [question]);
 
   // The clock runs only while a round is on screen.
   useEffect(() => {
@@ -46,7 +54,7 @@ export default function CacGame() {
 
   const answerReason = (id) => {
     setReasonId(id);
-    setResults([...results, { verdictOk: verdict === question.verdict, reasonOk: id === question.correctReason }]);
+    setResults([...results, { verdictOk: verdict === card.verdict, reasonOk: id === card.correctReason }]);
   };
 
   const next = () => {
@@ -132,21 +140,27 @@ export default function CacGame() {
               <p className="font-semibold text-foreground mb-1">Scoring</p>
               A correct verdict is 100 points, the right reason another 50. Six picks, {MAX_SCORE} points. The
               leaderboard ranks by points, then by the faster time.
+              <p className="mt-2">
+                Each round&apos;s reasons are built from that scan&apos;s own evidence:{' '}
+                {TAGLINE_TOTAL.toLocaleString()} specific explanations, filtered down to the three you see.
+              </p>
             </div>
 
-            <button
-              onClick={start}
-              className="mt-auto pt-6 w-full min-h-14 rounded-xl bg-primary text-base font-bold text-primary-foreground inline-flex items-center justify-center gap-2"
-            >
-              <Play className="w-5 h-5" />
-              Start on {mode.name.toLowerCase()}
-            </button>
+            <div className="mt-auto pt-6">
+              <button
+                onClick={start}
+                className="w-full min-h-14 rounded-xl bg-primary text-base font-bold text-primary-foreground inline-flex items-center justify-center gap-2"
+              >
+                <Play className="w-5 h-5" />
+                Start on {mode.name.toLowerCase()}
+              </button>
+            </div>
           </div>
         )}
 
         {phase === 'round' && (
           <RoundCard
-            question={question}
+            question={card}
             step={verdict ? 'reason' : 'verdict'}
             verdict={verdict}
             reasonId={reasonId}
