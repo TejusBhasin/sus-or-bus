@@ -96,7 +96,15 @@ export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
 
-    const body = await req.json();
+    // A request that arrives empty, or cut off because the caller gave up
+    // mid-send, is answered as a bad request instead of surfacing a raw parse error.
+    let body;
+    try {
+      const raw = await req.text();
+      body = raw.trim() ? JSON.parse(raw) : {};
+    } catch {
+      return Response.json({ error: 'The request body was not valid JSON' }, { status: 400 });
+    }
     const inputType = body.inputType;
     const content = (body.content || '').trim();
     const fileUrl = (body.fileUrl || '').trim();
