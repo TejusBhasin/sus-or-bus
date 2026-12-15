@@ -29,6 +29,8 @@ import {
 // there is no shared cache — a site checked minutes ago is checked again.
 
 const PAGE_MAX_BYTES = 50000;
+// Ceiling on pasted text: a whole mailbox export must not hold the scanner.
+const MAX_TEXT_CHARS = 60000;
 const POLICY_MAX_BYTES = 15000;
 
 // ResultVariation phrase pools, loaded once per worker instance. They give
@@ -110,7 +112,11 @@ export default async function(req) {
     const rawContent = (body.content || '').trim();
     // Pasted mail often arrives percent-encoded ("%20", "%0A"). Markup and
     // source code keep their escapes, since there they are part of the code.
-    const content = ['code', 'html', 'url'].includes(inputType) ? rawContent : decodeEscapedText(rawContent);
+    const decoded = ['code', 'html', 'url'].includes(inputType) ? rawContent : decodeEscapedText(rawContent);
+    // A paste of a whole PDF, a mailbox export or a runaway clipboard is capped
+    // so one visitor cannot hold the booth's scanner busy; the head of the text
+    // is what a verdict is ever drawn from anyway.
+    const content = decoded.length > MAX_TEXT_CHARS ? decoded.slice(0, MAX_TEXT_CHARS) : decoded;
     const fileUrl = (body.fileUrl || '').trim();
     const fileName = (body.fileName || '').trim();
 

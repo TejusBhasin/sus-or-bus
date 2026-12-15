@@ -23,6 +23,7 @@
 
 import { matchSusKeywords, susKeywordSignal, formatSusMatches, SUS_KEYWORD_COUNT } from './scan/susKeywords.ts';
 import { RISKY_TLDS, analyzeTells } from './scan/tells.ts';
+import { decodeEscapedText, scanCorpus } from './scan/normalize.ts';
 import { selectPhrase } from './scan/variations.ts';
 
 const CATEGORY_LIST = ['privacy', 'security', 'trackers', 'content', 'code', 'email', 'reputation'];
@@ -96,42 +97,10 @@ const TECH_SIGNATURES = [
 // ---------------------------------------------------------------------------
 // Small helpers
 
-/**
- * Text pasted out of a mail client, a web form or a link is often
- * percent-encoded: "%20" for a space, "%0A" for a line break, "%3A" for a
- * colon. Left encoded, every phrase rule misses it and a complete scam reads
- * as clean prose, so the text is decoded before any check runs. Only text that
- * is mostly escapes is decoded, and markup or source code is never touched.
- */
-export function decodeEscapedText(input) {
-  const text = String(input || '');
-  const escapes = text.match(/%[0-9A-Fa-f]{2}/g);
-  if (!escapes || escapes.length < 3) return text;
-  // Each escape is three characters: decode only when they cover a real share
-  // of the text, so ordinary prose mentioning one "%20" is left alone.
-  if (escapes.length * 3 * 8 < text.length) return text;
-  let decoded;
-  try {
-    decoded = decodeURIComponent(text);
-  } catch {
-    // A stray "%" breaks whole-string decoding; decode what is decodable.
-    decoded = text.replace(/%[0-9A-Fa-f]{2}/g, (m) => {
-      try {
-        return decodeURIComponent(m);
-      } catch {
-        return m;
-      }
-    });
-  }
-  // Entities survive percent-decoding in text copied out of a browser.
-  return decoded
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0?39;|&apos;/gi, "'");
-}
+// Percent-encoded pastes are decoded before any rule reads them; the full
+// disguise handling (invisible characters, lookalike letters, leet, spaced-out
+// words, "[.]" domains) lives in ./scan/normalize.ts.
+export { decodeEscapedText };
 
 function pushFinding(list, f) {
   list.push({
@@ -1036,17 +1005,21 @@ export function looksLikeMessage(content) {
 export function analyzeTextContent(content, kind) {
   const findings = [];
   let matchedAny = false;
+  // Rules read the message as the reader would see it: percent-decoded, with
+  // invisible characters, lookalike letters, leet swaps and spaced-out words
+  // folded back. A disguise therefore never buys a message a clean verdict.
+  const corpus = scanCorpus(content);
 
   // Full sus keyword catalog (10,000+ phrases), matched on the token stream.
   // Held back until the other checks have run: a single phrase is not a
   // verdict on its own (see the corroboration step at the end).
-  const susMatches = matchSusKeywords(content);
+  const susMatches = matchSusKeywords(corpus);
   const susSignal = susKeywordSignal(susMatches);
 
   for (const p of TEXT_PATTERNS) {
     // A pattern may require a second signal in the same text, so a common
     // phrase on its own ("do not reply") is never enough to flag anything.
-    if (p.re.test(content) && (!p.also || p.also.test(content))) {
+    if (p.re.test(corpus) && (!p.also || p.also.test(corpus))) {
       matchedAny = true;
       pushFinding(findings, {
         title: p.title,
@@ -1059,7 +1032,7 @@ export function analyzeTextContent(content, kind) {
   }
   // Composite algorithm: count how many independent fraud signals appear in
   // the same message. One is noise; three together is the advance-fee pattern.
-  const stacked = FRAUD_SIGNALS.filter((re) => re.test(content)).length;
+  const stacked = FRAUD_SIGNALS.filter((re) => re.test(corpus)).length;
   if (stacked >= 3) {
     matchedAny = true;
     pushFinding(findings, {
@@ -1077,8 +1050,8 @@ export function analyzeTextContent(content, kind) {
     pushFinding(findings, tell);
   }
 
-  linkFindings(content, findings);
-  if (kind === 'email') emailHeaderFindings(content, findings);
+  linkFindings(corpus, findings);
+  if (kind === 'email') emailHeaderFindings(corpus, findings);
 
   // A catalog phrase on its own proves nothing: "last chance" and "click
   // here" live in ordinary marketing. It becomes a decisive signal only when

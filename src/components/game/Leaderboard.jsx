@@ -14,9 +14,10 @@ export default function Leaderboard({ score, correct, time, mode }) {
   const [mine, setMine] = useState(null);
 
   const load = async () => {
-    const page = await base44.entities.GameScore.list({ sort: '-score', limit: 50 });
+    // Filtered on the server: at a busy fair one mode can fill fifty rows on
+    // its own, which would leave the other two boards empty.
+    const page = await base44.entities.GameScore.filter({ mode }, { sort: '-score', limit: 50 });
     const items = (page.items || page)
-      .filter((row) => (row.mode || 'medium') === mode)
       .sort((a, b) => b.score - a.score || (a.time ?? 9999) - (b.time ?? 9999))
       .slice(0, 10);
     setRows(items);

@@ -18,6 +18,8 @@
 // A critical finding is one where the combination itself proves the fraud,
 // so the scorer caps the verdict no matter what else the message contains.
 
+import { scanCorpus, foldHomoglyphs } from './normalize.ts';
+
 export type TellFinding = {
   title: string;
   severity: 'good' | 'warning' | 'bad';
@@ -91,6 +93,64 @@ function isOfficialCourier(host) {
 
 function isOfficialFor(host, domains) {
   return domains.some((d) => host === d || host.endsWith('.' + d));
+}
+
+// Names worth impersonating, with the domains that actually belong to them.
+const PROTECTED_BRANDS: [string, string[]][] = [
+  ['paypal', ['paypal.com']],
+  ['apple', ['apple.com', 'icloud.com']],
+  ['microsoft', ['microsoft.com', 'live.com', 'outlook.com', 'office.com']],
+  ['amazon', ['amazon.com', 'amzn.to']],
+  ['google', ['google.com', 'gmail.com', 'youtube.com']],
+  ['netflix', ['netflix.com']],
+  ['facebook', ['facebook.com', 'fb.com']],
+  ['instagram', ['instagram.com']],
+  ['whatsapp', ['whatsapp.com']],
+  ['coinbase', ['coinbase.com']],
+  ['binance', ['binance.com']],
+  ['chase', ['chase.com']],
+  ['wellsfargo', ['wellsfargo.com']],
+  ['venmo', ['venmo.com']],
+  ['zelle', ['zellepay.com']],
+  ['usps', ['usps.com']],
+  ['dhl', ['dhl.com']],
+  ['fedex', ['fedex.com']],
+  ['linkedin', ['linkedin.com']],
+  ['spotify', ['spotify.com']],
+  ['roblox', ['roblox.com']],
+  ['steam', ['steampowered.com']]
+];
+
+// Words bolted onto a brand to make a fake support desk: "paypal-verify.com".
+const BRAND_BAIT_SUFFIX = /^(?:secure|security|verify|verification|login|signin|signon|support|help|service|account|accounts|update|confirm|billing|refund|payment|payments|invoice|delivery|track|tracking|official|center|centre|portal|recovery|appeal|case|notice|alert)$/;
+
+/** The letters a host is really made of, with the usual swaps undone:
+ *  "paypa1", "paypaI" and "p4ypal" all read as "paypal". */
+function brandKey(host) {
+  return String(host || '')
+    .split('.')[0]
+    .toLowerCase()
+    .replace(/rn/g, 'm')
+    .replace(/0/g, 'o')
+    .replace(/1/g, 'l')
+    .replace(/3/g, 'e')
+    .replace(/4/g, 'a')
+    .replace(/5/g, 's')
+    .replace(/7/g, 't')
+    .replace(/[^a-z]/g, '');
+}
+
+/** The brand this host pretends to be, or null when it is the real thing. */
+function brandImpostor(host) {
+  const clean = String(host || '').toLowerCase().replace(/\.$/, '');
+  const key = brandKey(clean);
+  for (const [brand, official] of PROTECTED_BRANDS) {
+    if (isOfficialFor(clean, official)) return null;
+    if (key === brand) return brand;
+    const rest = key.slice(brand.length);
+    if (key.startsWith(brand) && rest && BRAND_BAIT_SUFFIX.test(rest)) return brand;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -239,6 +299,23 @@ const GENRES: Genre[] = [
       'It offers easy money for a job and then asks you to pay for training or equipment, or to send bank details. Real employers never charge you to start work.'
   },
   {
+    id: 'recruitment_lure',
+    label: 'No-experience job lure',
+    all: [
+      /\b(?:no|without)\s+(?:prior\s+)?experience\b|\banyone can (?:do|join)\b|\bno skills? (?:needed|required)\b/i,
+      /\$\s?\d[\d,.]*\s?(?:\/|per)\s?(?:day|week)\b|\bper day\b|\bdaily (?:pay|payout|deposit)\b|\bweekly pay\b/i
+    ],
+    any: [
+      OFF_CHANNEL,
+      /\b(?:hiring|interview|onboarding|start (?:today|this week|immediately)|message (?:me|us)|text (?:me|us)|apply (?:now|today) via)\b/i
+    ],
+    severity: 'bad',
+    description:
+      'A rate of pay is offered to someone with no experience, and the next step is a message, a chat app or an immediate start. Legitimate employers advertise a role and interview for it; the ones that skip that are collecting a "training" or "equipment" payment, or using the new hire to move stolen money.',
+    simpleDescription:
+      'It offers a big daily rate to someone with no experience and pushes you to message them to start. Real jobs interview first. This is how fake job and money-mule offers begin.'
+  },
+  {
     id: 'fake_check_equipment',
     label: 'Fake check for equipment scam',
     all: [
@@ -250,6 +327,34 @@ const GENRES: Genre[] = [
       'A check is promised to cover equipment or software, and the reader is expected to deposit it and pay a "vendor" out of it. The check is counterfeit: the bank reverses it days later, and the money already sent on is gone. This is the standard money-mule opening of employment fraud, and the bank holds the depositor responsible.',
     simpleDescription:
       'It promises to send you a check for equipment, then has you pay a "vendor" from it. The check bounces after you have paid, and the money you sent is gone for good.'
+  },
+  {
+    id: 'remote_access',
+    label: 'Remote-access takeover attempt',
+    all: [
+      /\b(?:anydesk|teamviewer|quick ?support|rustdesk|splashtop|logmein|remote (?:access|desktop|session|control)|screen shar\w*)\b/i,
+      /\b(?:install|download|connect|share|grant|allow|open|run|give (?:me|us) access)\b/i
+    ],
+    severity: 'bad',
+    critical: true,
+    description:
+      'A remote-control tool is introduced and the reader is asked to install it, connect it or share their screen. Once connected the other side sees the display, drives the mouse and can move money inside the banking app that is already open. No bank, tax office, software vendor or employer needs remote control of a customer device, and a genuine support desk refuses it when offered.',
+    simpleDescription:
+      'It wants you to install a remote-control app or share your screen. Whoever connects that way can see and use your banking app. Real companies never ask for this.'
+  },
+  {
+    id: 'code_readback',
+    label: 'One-time code read back to the sender',
+    all: [
+      /\b(?:one[- ]time (?:code|password|pin)|verification code|security code|confirmation code|otp|\d{4,8}[- ]?digit code)\b/i,
+      /\b(?:read|tell|give|share|send|forward|repeat|type|text)\b[^.!?]{0,40}\b(?:me|us|back|over)\b/i
+    ],
+    severity: 'bad',
+    critical: true,
+    description:
+      'The reader is asked to read a one-time code back to the sender. That code is the second factor on their account: whoever types it completes the login, the password reset or the transfer that generated it. No support agent, bank or delivery company ever needs one, because they are the ones who send it.',
+    simpleDescription:
+      'It asks you to read back the code your bank or app just sent you. That code lets whoever receives it into your account. Never share it with anyone.'
   },
   {
     id: 'marketplace_overpayment',
@@ -384,14 +489,17 @@ const TELLS: Tell[] = [
   { id: 'kindly', label: 'formal "kindly" phrasing', predatory: false, re: /\bkindly\b/i },
   { id: 'shortener', label: 'a shortened link', predatory: false, re: /\b(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|rb\.gy|cutt\.ly|is\.gd|ow\.ly|shorturl\.at|tiny\.cc)\b/i },
   { id: 'click_here', label: 'a push to click a link', predatory: false, re: /\b(?:click|tap)\s+(?:here|below|the link|this link)\b|\bclick (?:the|this) (?:link|button) below\b/i },
-  { id: 'free_mail_sender', label: 'an official claim from a free mailbox', predatory: true, re: /from:\s*[^\n<]*<[^>@\s]+@(?:gmail|googlemail|outlook|hotmail|live|yahoo|aol|proton|protonmail|icloud)\.com>/i }
+  { id: 'free_mail_sender', label: 'an official claim from a free mailbox', predatory: true, re: /from:\s*[^\n<]*<[^>@\s]+@(?:gmail|googlemail|outlook|hotmail|live|yahoo|aol|proton|protonmail|icloud)\.com>/i },
+  { id: 'install_app', label: 'a request to install an app or open a file', predatory: true, re: /\.apk\b|\bsideload\b|\binstall (?:this|our|the) (?:app|application|profile|update)\b|\bdownload (?:this|our) (?:app|file|attachment|installer)\b|\benable (?:unknown sources|developer mode)\b/i }
 ];
 
 // ---------------------------------------------------------------------------
 // The analysis
 
 export function analyzeTells(content: string): TellFinding[] {
-  const text = String(content || '');
+  // The same disguise folding the phrase rules use, so a genre cannot be
+  // dodged with an invisible character, a lookalike letter or a leet swap.
+  const text = scanCorpus(content);
   const findings: TellFinding[] = [];
   if (!text.trim()) return findings;
 
@@ -440,6 +548,27 @@ export function analyzeTells(content: string): TellFinding[] {
       simpleDescription: `It pretends to be from ${brand.toUpperCase()} but sends you to ${impostors[0]}, which is not ${brand.toUpperCase()}'s website.`
     });
     break;
+  }
+
+  // A familiar name spelled on a domain that is not its own, including names
+  // built from letters of another alphabet: "paypa1.com", "paypal-verify.com",
+  // "аpple.com" with a Cyrillic а.
+  const impostor = domains.find((h) => brandImpostor(h));
+  const mixedAlphabet = (String(content || '').match(/[^\s<>"'()\[\],;]+/g) || [])
+    .filter((tok) => /[^\x00-\x7F]/.test(tok) && /\.[a-z]{2,}/i.test(foldHomoglyphs(tok)))
+    .map((tok) => ({ host: tok, brand: brandImpostor(foldHomoglyphs(tok)) }))
+    .filter((x) => x.brand)[0];
+  const brandHit = impostor
+    ? { host: impostor, brand: brandImpostor(impostor) }
+    : mixedAlphabet;
+  if (brandHit) {
+    findings.push({
+      title: `Domain dressed up as ${brandHit.brand}`,
+      severity: extracting ? 'bad' : 'warning',
+      category: 'email',
+      description: `The message names "${brandHit.host}", which reads as ${brandHit.brand} but is not a ${brandHit.brand} domain. Addresses like this are registered by the thousand to collect passwords on a page copied from the real login.`,
+      simpleDescription: `The address "${brandHit.host}" is dressed up to look like ${brandHit.brand}, but it is not ${brandHit.brand}. Never sign in there.`
+    });
   }
 
   // Parcel fee: the courier context AND a payment demand AND an address no

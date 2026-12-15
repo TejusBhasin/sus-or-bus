@@ -72,6 +72,13 @@ export function normalizeUrl(raw) {
     return { ok: false, error: 'A URL is required' };
   }
   let candidate = raw.trim();
+  // A link pasted out of a sentence arrives with the sentence around it:
+  // "have a look at https://example.com now". Take the link itself.
+  const embedded = candidate.match(/https?:\/\/[^\s<>"']+/i);
+  if (embedded && !/^https?:\/\//i.test(candidate)) candidate = embedded[0];
+  // A full stop, comma or closing bracket after a link is the sentence's
+  // punctuation, not part of the host.
+  candidate = candidate.replace(/[.,;:!?)\]}>'"]+$/, '');
   if (candidate.length > 2000) {
     return { ok: false, error: 'The URL is too long' };
   }
