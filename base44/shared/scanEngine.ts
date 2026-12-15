@@ -96,6 +96,43 @@ const TECH_SIGNATURES = [
 // ---------------------------------------------------------------------------
 // Small helpers
 
+/**
+ * Text pasted out of a mail client, a web form or a link is often
+ * percent-encoded: "%20" for a space, "%0A" for a line break, "%3A" for a
+ * colon. Left encoded, every phrase rule misses it and a complete scam reads
+ * as clean prose, so the text is decoded before any check runs. Only text that
+ * is mostly escapes is decoded, and markup or source code is never touched.
+ */
+export function decodeEscapedText(input) {
+  const text = String(input || '');
+  const escapes = text.match(/%[0-9A-Fa-f]{2}/g);
+  if (!escapes || escapes.length < 3) return text;
+  // Each escape is three characters: decode only when they cover a real share
+  // of the text, so ordinary prose mentioning one "%20" is left alone.
+  if (escapes.length * 3 * 8 < text.length) return text;
+  let decoded;
+  try {
+    decoded = decodeURIComponent(text);
+  } catch {
+    // A stray "%" breaks whole-string decoding; decode what is decodable.
+    decoded = text.replace(/%[0-9A-Fa-f]{2}/g, (m) => {
+      try {
+        return decodeURIComponent(m);
+      } catch {
+        return m;
+      }
+    });
+  }
+  // Entities survive percent-decoding in text copied out of a browser.
+  return decoded
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;|&apos;/gi, "'");
+}
+
 function pushFinding(list, f) {
   list.push({
     title: f.title,

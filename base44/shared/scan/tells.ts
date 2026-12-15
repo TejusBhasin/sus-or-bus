@@ -227,13 +227,29 @@ const GENRES: Genre[] = [
   {
     id: 'job_offer',
     label: 'Fake job or task scam',
-    all: [/\b(?:job|position|hiring|recruit\w*|employment|work from home|remote work|part[- ]time)\b/i, /\b(?:salary|weekly pay|per hour|per day|\$\s?\d+ ?\/ ?h|earn up to|daily payout)\b/i],
-    any: [/\b(?:no experience|start immediately|whatsapp|telegram|send your (?:id|bank|details)|gift card|equipment|training fee|deposit)\b/i],
+    all: [
+      /\b(?:job|position|hiring|recruit\w*|employment|work from home|remote (?:work|role|job|position)|part[- ]time|coordinator|assistant)\b/i,
+      /\b(?:salary|weekly pay|per hour|per day|per week|earn up to|daily payout|paid weekly)\b|\$\s?\d[\d,.]*\s?(?:\/|per)\s?(?:hr|hour|day|week|month)\b/i
+    ],
+    any: [/\b(?:no experience|no skills|start immediately|immediate onboarding|whatsapp|telegram|text interview|chat interview|send your (?:id|bank|details)|gift card|equipment|training fee|deposit|send a check)\b/i],
     severity: 'bad',
     description:
       'A paid role is offered with no interview and a chat-app contact, then something is requested: an equipment payment, a training fee, bank details or a "task" deposit. Real employers do not hire through a messenger app or charge to onboard.',
     simpleDescription:
       'It offers easy money for a job and then asks you to pay for training or equipment, or to send bank details. Real employers never charge you to start work.'
+  },
+  {
+    id: 'fake_check_equipment',
+    label: 'Fake check for equipment scam',
+    all: [
+      /\b(?:send|sending|mail|mailing|post|issue|provide|receive)\b[^.!?]{0,40}\b(?:a |the )?(?:check|cheque|money order)\b[^.!?]{0,40}\b(?:to cover|for your)\b|\b(?:check|cheque|money order)\b[^.!?]{0,30}\b(?:to cover|for your)\b/i,
+      /\b(?:equipment|laptop|computer|software|home office|workstation|supplies|setup)\b/i
+    ],
+    severity: 'bad',
+    description:
+      'A check is promised to cover equipment or software, and the reader is expected to deposit it and pay a "vendor" out of it. The check is counterfeit: the bank reverses it days later, and the money already sent on is gone. This is the standard money-mule opening of employment fraud, and the bank holds the depositor responsible.',
+    simpleDescription:
+      'It promises to send you a check for equipment, then has you pay a "vendor" from it. The check bounces after you have paid, and the money you sent is gone for good.'
   },
   {
     id: 'marketplace_overpayment',

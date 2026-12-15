@@ -15,7 +15,8 @@ import {
   analyzeCode,
   looksLikeMessage,
   scoreFindings,
-  buildSummaries
+  buildSummaries,
+  decodeEscapedText
 } from '../../shared/scanEngine.ts';
 
 // How a scan flows through this function (fully deterministic, no AI):
@@ -106,7 +107,10 @@ export default async function(req) {
       return Response.json({ error: 'The request body was not valid JSON' }, { status: 400 });
     }
     const inputType = body.inputType;
-    const content = (body.content || '').trim();
+    const rawContent = (body.content || '').trim();
+    // Pasted mail often arrives percent-encoded ("%20", "%0A"). Markup and
+    // source code keep their escapes, since there they are part of the code.
+    const content = ['code', 'html', 'url'].includes(inputType) ? rawContent : decodeEscapedText(rawContent);
     const fileUrl = (body.fileUrl || '').trim();
     const fileName = (body.fileName || '').trim();
 
