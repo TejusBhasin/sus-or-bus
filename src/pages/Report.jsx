@@ -186,7 +186,12 @@ export default function Report() {
   const isBus = report.verdict === 'bus';
   const Icon = typeIcon[report.input_type] || FileText;
   const d = report.details || {};
-  const points = report.points || [];
+  // Worst first, so the reason for the verdict is the first thing read; the
+  // checks that passed follow. Ties keep the order the engine found them in.
+  const severityRank = { bad: 0, warning: 1, good: 2 };
+  const points = [...(report.points || [])].sort(
+    (a, b) => (severityRank[a.severity] ?? 3) - (severityRank[b.severity] ?? 3)
+  );
   const counts = {
     good: points.filter((p) => p.severity === 'good').length,
     warning: points.filter((p) => p.severity === 'warning').length,

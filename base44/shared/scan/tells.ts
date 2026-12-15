@@ -303,7 +303,7 @@ const GENRES: Genre[] = [
     label: 'No-experience job lure',
     all: [
       /\b(?:no|without)\s+(?:prior\s+)?experience\b|\banyone can (?:do|join)\b|\bno skills? (?:needed|required)\b/i,
-      /\$\s?\d[\d,.]*\s?(?:\/|per)\s?(?:day|week)\b|\bper day\b|\bdaily (?:pay|payout|deposit)\b|\bweekly pay\b/i
+      /\$\s?\d[\d,.]*\s?(?:\/|per|a|each)?\s?(?:day|daily|week|weekly)\b|\b(?:pay|salary|rate|wage)\s+(?:is\s+)?\$?\d[\d,.]*\s*(?:a|per)?\s*(?:day|daily|week|weekly)\b|\bper day\b|\bdaily (?:pay|payout|deposit)\b|\bweekly pay\b/i
     ],
     any: [
       OFF_CHANNEL,
@@ -556,15 +556,19 @@ export function analyzeTells(content: string): TellFinding[] {
   const impostor = domains.find((h) => brandImpostor(h));
   const mixedAlphabet = (String(content || '').match(/[^\s<>"'()\[\],;]+/g) || [])
     .filter((tok) => /[^\x00-\x7F]/.test(tok) && /\.[a-z]{2,}/i.test(foldHomoglyphs(tok)))
-    .map((tok) => ({ host: tok, brand: brandImpostor(foldHomoglyphs(tok)) }))
+    .map((tok) => ({ host: tok.split('/')[0], brand: brandImpostor(foldHomoglyphs(tok)) }))
     .filter((x) => x.brand)[0];
   const brandHit = impostor
-    ? { host: impostor, brand: brandImpostor(impostor) }
-    : mixedAlphabet;
+    ? { host: impostor, brand: brandImpostor(impostor), mixed: false }
+    : mixedAlphabet
+      ? { ...mixedAlphabet, mixed: true }
+      : null;
   if (brandHit) {
     findings.push({
       title: `Domain dressed up as ${brandHit.brand}`,
-      severity: extracting ? 'bad' : 'warning',
+      // Letters borrowed from another alphabet have no innocent use in a
+      // domain, so that case is always decisive.
+      severity: brandHit.mixed || extracting ? 'bad' : 'warning',
       category: 'email',
       description: `The message names "${brandHit.host}", which reads as ${brandHit.brand} but is not a ${brandHit.brand} domain. Addresses like this are registered by the thousand to collect passwords on a page copied from the real login.`,
       simpleDescription: `The address "${brandHit.host}" is dressed up to look like ${brandHit.brand}, but it is not ${brandHit.brand}. Never sign in there.`

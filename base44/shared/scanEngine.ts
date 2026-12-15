@@ -121,6 +121,26 @@ function originOf(href, base) {
   }
 }
 
+// Hosts that legitimately receive a password form from somebody else's page.
+const SIGN_IN_PROVIDERS = [
+  'accounts.google.com',
+  'login.microsoftonline.com',
+  'login.live.com',
+  'appleid.apple.com',
+  'github.com',
+  'okta.com',
+  'auth0.com',
+  'login.salesforce.com',
+  'accounts.spotify.com',
+  'www.facebook.com'
+];
+
+function isSignInProvider(origin) {
+  if (!origin) return false;
+  const host = String(origin).replace(/^https?:\/\//i, '').split('/')[0].toLowerCase();
+  return SIGN_IN_PROVIDERS.some((h) => host === h || host.endsWith('.' + h));
+}
+
 function countMatches(html, re) {
   const m = html.match(re);
   return m ? m.length : 0;
@@ -368,6 +388,7 @@ export function analyzeHtml(html, baseUrl, isHttps) {
       });
     } else if (f.hasPassword && f.action && isHttps) {
       const actionOrigin = originOf(f.action, baseUrl || 'https://example.invalid');
+      const absolute = /^https?:\/\//i.test(f.action);
       if (pageOrigin && actionOrigin && actionOrigin !== pageOrigin) {
         pushFinding(findings, {
           title: 'Login form sends the password to a different site',
@@ -375,6 +396,17 @@ export function analyzeHtml(html, baseUrl, isHttps) {
           category: 'security',
           description: `The password form on this page submits to ${actionOrigin}, a different origin from the page itself, a classic credential-harvesting pattern.`,
           simpleDescription: 'The password box on this page secretly sends your password to a different website. Do not use it.'
+        });
+      } else if (!pageOrigin && absolute && !isSignInProvider(actionOrigin)) {
+        // Pasted markup has no address of its own, so the destination cannot be
+        // compared with the site it came from. A password box posting to an
+        // outside host that is not a sign-in provider is the harvest pattern.
+        pushFinding(findings, {
+          title: 'Password form posts to another site',
+          severity: 'bad',
+          category: 'security',
+          description: `This markup carries no page address, so the destination could not be compared with the site it came from. Its password field posts to ${actionOrigin}, which is not a recognised sign-in provider. A page that takes a password and sends it somewhere it does not name is the shape of a harvested login.`,
+          simpleDescription: `The sign-in box in this page sends the password to ${actionOrigin}, not to the site it claims to be. Treat it as a fake login page.`
         });
       } else {
         pushFinding(findings, {
@@ -387,6 +419,7 @@ export function analyzeHtml(html, baseUrl, isHttps) {
       }
     } else if (f.action) {
       const actionOrigin = originOf(f.action, baseUrl || 'https://example.invalid');
+      const absolute = /^https?:\/\//i.test(f.action);
       if (pageOrigin && actionOrigin && actionOrigin !== pageOrigin) {
         pushFinding(findings, {
           title: 'Form submits to a different site',
@@ -394,6 +427,14 @@ export function analyzeHtml(html, baseUrl, isHttps) {
           category: 'privacy',
           description: `A form on this page sends its data to ${actionOrigin} instead of this site. Sometimes legitimate (e.g. payment processors), sometimes not.`,
           simpleDescription: 'The form on this page sends what you type to a different website. That can be fine (like a payment company) or a trick.'
+        });
+      } else if (!pageOrigin && absolute && !isSignInProvider(actionOrigin)) {
+        pushFinding(findings, {
+          title: 'Form sends what is typed to another site',
+          severity: 'warning',
+          category: 'privacy',
+          description: `This markup carries no page address, so the destination could not be compared with the site it came from. The form posts its fields to ${actionOrigin}. Payment processors do this legitimately; a form that collects details for an unrelated host does not.`,
+          simpleDescription: `The form in this page sends what you type to ${actionOrigin}. That can be a payment company, or it can be how details are collected. Check the address before typing anything.`
         });
       }
     }
