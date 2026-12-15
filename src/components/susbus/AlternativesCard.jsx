@@ -2,16 +2,18 @@ import React, { useState } from 'react';
 import { Loader2, ExternalLink, ShieldCheck, Search } from 'lucide-react';
 import { findAlternatives } from '@/functions/findAlternatives';
 
-export default function AlternativesCard({ url }) {
+export default function AlternativesCard({ url, context }) {
   const [state, setState] = useState('idle'); // idle | loading | done | error
   const [alts, setAlts] = useState([]);
+  const [purpose, setPurpose] = useState('');
 
   const lookup = async () => {
     setState('loading');
     try {
-      const res = await findAlternatives({ url });
+      const res = await findAlternatives({ url, context: context || '' });
       if (res.data?.error) throw new Error(res.data.error);
       setAlts(res.data?.alternatives || []);
+      setPurpose(res.data?.purpose || '');
       setState('done');
     } catch {
       setState('error');
@@ -28,7 +30,8 @@ export default function AlternativesCard({ url }) {
       {state === 'idle' && (
         <>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            This site was rated SUS. Let Sus or Bus find well-known, safe websites that do the same job.
+            This site was rated SUS. Let Sus or Bus work out what it claims to offer and find well-known sites that do
+            the same job safely.
           </p>
           <button
             onClick={lookup}
@@ -43,7 +46,7 @@ export default function AlternativesCard({ url }) {
       {state === 'loading' && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="w-4 h-4 animate-spin" />
-          Looking for safer alternatives…
+          Working out what this site offers and who does it properly…
         </div>
       )}
 
@@ -59,6 +62,11 @@ export default function AlternativesCard({ url }) {
       {state === 'done' &&
         (alts.length ? (
           <div className="space-y-2.5">
+            {purpose && (
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                This site presents itself as: <span className="text-foreground font-medium">{purpose}</span>
+              </p>
+            )}
             {alts.map((a, i) => (
               <a
                 key={i}

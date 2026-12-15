@@ -326,7 +326,10 @@ export default function Report() {
         {/* Safer alternatives for SUS websites */}
         {report.input_type === 'url' && report.url && !isBus && (
           <div className="mb-6">
-            <AlternativesCard url={report.url} />
+            <AlternativesCard
+              url={report.url}
+              context={[report.preview_title, report.summary].filter(Boolean).join(' · ')}
+            />
           </div>
         )}
 

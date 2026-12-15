@@ -1,8 +1,18 @@
-// Reputable alternatives for a SUS-flagged site.
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+
+// Safer alternatives for a SUS-flagged site.
 //
-// Suggestions come from this built-in catalog of well-known, reputable sites,
-// matched by what the flagged address looks like. No AI calls, no external
-// services, zero integration credits.
+// Primary path: an AI lookup with web context. It works out what the site
+// pretends to offer and names real, well-known sites that legitimately do the
+// same job, which the address alone cannot tell us.
+// Fallback path: a built-in catalog matched on the address, so the feature
+// always answers something useful even if the AI call fails.
+
+const AI_MODEL = 'gemini_3_8_flash';
+
+// One AI answer per host per hour, so repeat lookups (and a reload) cost nothing.
+const cache = new Map();
+const CACHE_MS = 60 * 60 * 1000;
 
 const CATALOG = [
   {
@@ -18,8 +28,8 @@ const CATALOG = [
     match: /pay|bank|wallet|financ|invoice|refund/i,
     items: [
       { name: 'PayPal', url: 'https://www.paypal.com', reason: 'The official PayPal site for secure payments and dispute resolution.' },
-      { name: 'Wise', url: 'https://wise.com', reason: 'A well-reg regulated service for international money transfers.' },
-      { name: 'US consumer finance guidance', url: 'https://www.consumer.ftc.gov', reason: 'Official FTC guidance on avoiding payment and banking scams.' }
+      { name: 'Wise', url: 'https://wise.com', reason: 'A well-regulated service for international money transfers.' },
+      { name: 'FTC consumer advice', url: 'https://consumer.ftc.gov', reason: 'Official FTC guidance on avoiding payment and banking scams.' }
     ]
   },
   {
@@ -50,7 +60,7 @@ const CATALOG = [
   {
     match: /crypto|coin|invest|trading|profit|forex|nft/i,
     items: [
-      { name: 'Investor.gov', url: 'https://www.investor.gov', reason: 'The US Securities and Exchange Commission resource for checking investments and avoiding fraud.' },
+      { name: 'Investor.gov', url: 'https://www.investor.gov', reason: 'The SEC resource for checking investments and avoiding fraud.' },
       { name: 'Coinbase', url: 'https://www.coinbase.com', reason: 'A long-established, publicly listed US crypto exchange.' },
       { name: 'FINRA broker check', url: 'https://brokercheck.finra.org', reason: 'The official tool to verify a broker or investment firm.' }
     ]
@@ -108,42 +118,135 @@ const DEFAULT_ITEMS = [
   { name: 'FTC consumer advice', url: 'https://consumer.ftc.gov', reason: 'Official guidance on spotting and avoiding online scams.' }
 ];
 
+function hostOf(url: string): string {
+  try {
+    return new URL(/^https?:\/\//i.test(url) ? url : 'https://' + url).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+// Keep only entries a visitor can safely click: official https addresses on a
+// different site from the flagged one.
+function accept(item: any, flaggedHost: string, seen: Set<string>) {
+  const name = String(item?.name || '').trim().slice(0, 60);
+  const reason = String(item?.reason || '').trim().slice(0, 200);
+  let parsed;
+  try {
+    parsed = new URL(String(item?.url || '').trim());
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:') return null;
+  const host = parsed.hostname.toLowerCase();
+  if (!host || host === flaggedHost || host.endsWith('.' + flaggedHost)) return null;
+  if (seen.has(host)) return null;
+  seen.add(host);
+  return { name: name || host, url: parsed.toString(), reason };
+}
+
+async function aiLookup(base44, flaggedHost: string, context: string) {
+  const prompt = [
+    `A visitor is checking the website "${flaggedHost}" with a safety scanner and it was rated suspicious.${context ? ` The scan reported: ${context}` : ''}`,
+    'Work out what this site pretends to offer, then name up to 4 real, well-established websites that legitimately do the same thing and are safe to use instead.',
+    'Rules:',
+    '- Only well-known, reputable, currently operating sites, each with its official https address.',
+    '- If the site imitates a specific brand, give that brand\u2019s official site.',
+    '- If it offers something with no legitimate equivalent (a giveaway, a prize, "free" downloads, guaranteed profit), give official consumer-protection resources instead (consumer.ftc.gov, ic3.gov).',
+    '- Never repeat the flagged site or a lookalike of it. No affiliate links, no link shorteners.',
+    '- "reason" is one short plain-language sentence under 120 characters.',
+    '- "purpose" is at most 12 words describing what the flagged site claims to offer.'
+  ].join('\n');
+
+  const schema = {
+    type: 'object',
+    properties: {
+      purpose: { type: 'string' },
+      alternatives: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            name: { type: 'string' },
+            url: { type: 'string' },
+            reason: { type: 'string' }
+          },
+          required: ['name', 'url', 'reason']
+        }
+      }
+    },
+    required: ['alternatives']
+  };
+
+  const out = await base44.asServiceRole.integrations.Core.InvokeLLM({
+    prompt,
+    add_context_from_internet: true,
+    model: AI_MODEL,
+    response_json_schema: schema
+  });
+  return typeof out === 'string' ? JSON.parse(out) : out || {};
+}
+
+function catalogLookup(flaggedHost: string) {
+  let items = DEFAULT_ITEMS;
+  for (const entry of CATALOG) {
+    if (entry.match.test(flaggedHost)) {
+      items = entry.items;
+      break;
+    }
+  }
+  const seen = new Set();
+  return items.map((a) => accept(a, flaggedHost, seen)).filter(Boolean).slice(0, 4);
+}
+
 export default async function(req: Request): Promise<Response> {
   try {
+    const base44 = createClientFromRequest(req);
     const body = await req.json().catch(() => ({}));
     const url = typeof body?.url === 'string' ? body.url.trim() : '';
     if (!url || url.length > 500) {
       return Response.json({ error: 'A website URL is required' }, { status: 400 });
     }
-
-    // Match the flagged address against the catalog to pick relevant
-    // alternatives; fall back to the general-purpose list.
-    let items = DEFAULT_ITEMS;
-    for (const entry of CATALOG) {
-      if (entry.match.test(url)) {
-        items = entry.items;
-        break;
-      }
+    const context = typeof body?.context === 'string'
+      ? body.context.replace(/\s+/g, ' ').trim().slice(0, 400)
+      : '';
+    const flaggedHost = hostOf(url);
+    if (!flaggedHost) {
+      return Response.json({ error: 'That address could not be read' }, { status: 400 });
     }
 
-    // Never suggest anything on the flagged domain itself.
-    let flaggedHost = '';
+    const cached = cache.get(flaggedHost);
+    if (cached && Date.now() - cached.at < CACHE_MS) {
+      return Response.json(cached.value);
+    }
+
+    let alternatives = [];
+    let purpose = '';
     try {
-      flaggedHost = new URL(/^https?:\/\//i.test(url) ? url : 'https://' + url).hostname.toLowerCase();
-    } catch {}
+      const ai = await aiLookup(base44, flaggedHost, context);
+      purpose = String(ai.purpose || '').trim().slice(0, 140);
+      const seen = new Set();
+      alternatives = (Array.isArray(ai.alternatives) ? ai.alternatives : [])
+        .map((a) => accept(a, flaggedHost, seen))
+        .filter(Boolean)
+        .slice(0, 4);
+      // A single thin suggestion is less useful than the curated list.
+      if (alternatives.length < 2) {
+        alternatives = [];
+        purpose = '';
+      }
+    } catch (error) {
+      console.log('AI alternatives unavailable:', String(error && error.message));
+    }
 
-    const alternatives = items
-      .filter((a) => {
-        try {
-          return !flaggedHost || new URL(a.url).hostname.toLowerCase() !== flaggedHost;
-        } catch {
-          return false;
-        }
-      })
-      .slice(0, 5)
-      .map((a) => ({ name: a.name, url: a.url, reason: a.reason }));
+    if (!alternatives.length) {
+      alternatives = catalogLookup(flaggedHost);
+    }
 
-    return Response.json({ alternatives });
+    const value = { alternatives, purpose };
+    if (cache.size > 300) cache.clear();
+    cache.set(flaggedHost, { at: Date.now(), value });
+    return Response.json(value);
   } catch (error) {
     return Response.json({ error: error?.message || 'Failed to find alternatives' }, { status: 500 });
   }
