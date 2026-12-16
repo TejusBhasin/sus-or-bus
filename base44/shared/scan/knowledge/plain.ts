@@ -146,6 +146,12 @@ export const PLAIN_FINDINGS: Record<string, PlainFinding> = {
     why: "Pressure and free-money promises are the oldest scam script there is.",
     fix: "Ignore the urgency and check the offer somewhere else."
   },
+  CONTENT_MARKETING_URGENCY: {
+    title: "Sales-style urgency",
+    summary: "The page pushes you to hurry. That is normal for a shop, not a scam on its own.",
+    why: "Every sale says hurry. It only matters when something else is off.",
+    fix: "Ignore the clock and decide at your own pace."
+  },
   CONTENT_NO_SCAM_KEYWORDS: {
     title: "No pressure tactics in the wording",
     summary: "The text does not use the usual scam phrasing.",

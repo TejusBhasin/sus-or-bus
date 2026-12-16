@@ -516,6 +516,28 @@
       }
     },
     {
+      "id": "CONTENT_MARKETING_URGENCY",
+      "legacyId": "content-marketing-urgency-language",
+      "category": "content",
+      "subcategory": "scam_patterns",
+      "severity": "low",
+      "confidence": "medium",
+      "source": "Static HTML Content",
+      "titleTemplate": "Sale-Style Urgency Wording",
+      "summaryTemplate": "The page uses urgency wording ({phrases}) that shops and newsletters use every day. Nothing else on the page points to deception, so this is a caution about tone, not evidence of a scam.",
+      "evidenceTemplate": "Matched phrases: {phrases}.",
+      "whyItMattersTemplate": "Urgency wording is used by scammers, but it is also standard retail and marketing copy, so on its own it says nothing about the site's honesty.",
+      "simpleTitleTemplate": "Sales-style urgency",
+      "simpleSummaryTemplate": "The page pushes you to hurry. That is normal for a shop, not a scam on its own.",
+      "simpleWhyTemplate": "Every sale says hurry. It only matters when something else is off.",
+      "simpleRecommendationTemplate": "Ignore the clock and decide at your own pace.",
+      "recommendationTemplate": "No action needed beyond judging the offer on its own merits.",
+      "limitations": "Keyword matching in visible text; marketing and fraud use the same vocabulary.",
+      "placeholders": {
+        "phrases": "string"
+      }
+    },
+    {
       "id": "CONTENT_NO_SCAM_KEYWORDS",
       "legacyId": "content-no-scam-keywords",
       "category": "content",

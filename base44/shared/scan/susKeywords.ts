@@ -16,7 +16,7 @@ const words = (...parts: string[]): string[] =>
 // Phrases that are suspicious on their own.
 const CORE = words(
   // urgency and account pressure
-  'act now|act fast|urgent action required|immediate action required|immediate attention required|attention required|important notice|final notice|final reminder|final warning|last warning|last chance|second notice|third notice|account suspended|your account has been suspended|account will be closed|account closure|account locked|your account is locked|account on hold|account deactivated|suspended account|verify your account|verify your identity|confirm your identity|confirm your account|validate your account|reactivate your account|restore your account|reauthenticate|re authenticate|your session has expired|session expired|unusual sign in activity|unusual activity detected|suspicious activity detected|suspicious login attempt|unauthorized login attempt|unrecognized device|new device sign in|security alert|security notice|security breach|your account has been compromised|your account may be at risk|login to confirm|sign in to confirm|sign in to continue|update your payment information|update your billing information|update your card details|confirm your card details|payment method declined|payment declined|billing problem|billing error|payment failed|refund pending|refund not processed|refund on hold',
+  'urgent action required|immediate action required|immediate attention required|final warning|last warning|second notice|third notice|account suspended|your account has been suspended|account will be closed|account closure|account locked|your account is locked|account on hold|account deactivated|suspended account|verify your account|verify your identity|confirm your identity|confirm your account|validate your account|reactivate your account|restore your account|reauthenticate|re authenticate|your session has expired|session expired|unusual sign in activity|unusual activity detected|suspicious activity detected|suspicious login attempt|unauthorized login attempt|unrecognized device|new device sign in|security alert|security notice|security breach|your account has been compromised|your account may be at risk|login to confirm|sign in to confirm|sign in to continue|update your payment information|update your billing information|update your card details|confirm your card details|payment method declined|payment declined|billing problem|billing error|payment failed|refund pending|refund not processed|refund on hold',
   // prizes, giveaways, lottery
   'you have won|you are a winner|you are the lucky winner|you have been selected|you are selected|congratulations you won|congratulations winner|congratulations you have won|claim your prize|claim your prize now|claim your reward|claim your reward now|claim your free|claim your bonus|redeem your reward|redeem your prize|redeem now|claim now|collect your prize|unclaimed prize|unclaimed funds|unclaimed money|unclaimed package|unclaimed reward|sweepstakes winner|lottery winner|jackpot winner|cash prize|prize pool|free giveaway|giveaway winner|winner announcement|you are our winner|lucky winner|lucky customer|lucky visitor|randomly selected|selected winner|exclusive offer just for you|you qualify for',
   // money and crypto lures
@@ -37,6 +37,13 @@ const CORE = words(
   'tax refund pending|unclaimed tax refund|irs refund|irs notice|back taxes owed|tax lien|government grant|free government grant|stimulus payment|benefit payment pending|unemployment claim|student loan forgiveness application|fafsa refund|medicare refund',
   // single tokens that are strong on their own
   'giftcard|giftcards|sweepstakes|cryptogiveaway|freeiphone|freeiphone15|freeps5|freeiphone16|claimprize|claimyourprize|winfreeprize'
+);
+
+// Urgency wording that ordinary shops, sales and newsletters use every day.
+// Still catalogued and still matched, but on its own it is a caution, never a
+// scam verdict: a page that says "last chance" is running a sale.
+const MARKETING = words(
+  'act now|act fast|attention required|important notice|final notice|final reminder|last chance|final chance'
 );
 
 const BRANDS = words(
@@ -74,6 +81,7 @@ function add(phrase: string, strong = false) {
 }
 
 for (const p of CORE) add(p, true);
+for (const p of MARKETING) add(p, false);
 for (const q of QUALIFIERS) for (const p of PRIZES) add(`${q} ${p}`);
 for (const p of PRIZES) for (const a of ACTIONS) add(`${a} ${p}`);
 for (const b of BRANDS) for (const l of LURES) add(`${b} ${l}`);
@@ -133,6 +141,11 @@ export function susKeywordSignal(matches: string[]): 'none' | 'weak' | 'strong' 
   if (!matches.length) return 'none';
   if (matches.some((m) => STRONG.has(m))) return 'strong';
   return matches.length >= 2 ? 'strong' : 'weak';
+}
+
+/** True only when a match is a phrase that is suspicious on its own. */
+export function hasStrongScamPhrase(matches: string[]): boolean {
+  return matches.some((m) => STRONG.has(m));
 }
 
 export function formatSusMatches(matches: string[], limit = 6): string {

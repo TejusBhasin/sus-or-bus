@@ -253,11 +253,22 @@
       "id": "RULE_SCAM_URGENCY",
       "stage": "static_html",
       "category": "content",
-      "description": "Flags high-pressure urgency scam language",
+      "description": "Flags scam wording that stands on its own, or marketing urgency on a page that also shows a deception technique",
       "conditions": {
         "hasScamKeywords": true
       },
       "outputFindingId": "CONTENT_SCAM_URGENCY",
+      "evidenceFields": ["phrases"]
+    },
+    {
+      "id": "RULE_MARKETING_URGENCY",
+      "stage": "static_html",
+      "category": "content",
+      "description": "Notes sale-style urgency wording with nothing deceptive around it",
+      "conditions": {
+        "hasWeakScamKeywords": true
+      },
+      "outputFindingId": "CONTENT_MARKETING_URGENCY",
       "evidenceFields": ["phrases"]
     },
     {
@@ -266,11 +277,11 @@
       "category": "content",
       "description": "Notes absence of aggressive prize/urgency scam phrases",
       "conditions": {
-        "hasScamKeywords": false
+        "hasScamKeywords": false,
+        "hasWeakScamKeywords": false
       },
       "outputFindingId": "CONTENT_NO_SCAM_KEYWORDS",
       "evidenceFields": []
     }
   ]
 }
-

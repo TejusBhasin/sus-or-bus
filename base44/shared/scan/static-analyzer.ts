@@ -4,7 +4,7 @@
 import { classifyThirdParty } from "./trackers.ts";
 import { evaluateObservationRules } from "./engine.ts";
 import { phishing, findings, renderTemplate } from "./knowledge/index.ts";
-import { matchSusKeywords } from "./susKeywords.ts";
+import { matchSusKeywords, hasStrongScamPhrase } from "./susKeywords.ts";
 
 const findingMap = new Map();
 for (const f of findings.findings) {
@@ -226,6 +226,16 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
 
   const thirdPartyFrames = iframes.filter(f => f.isThirdParty);
 
+  // Marketing urgency ("last chance", "act now") is what every shop writes. It
+  // counts as a scam signal only when the page also shows a deception
+  // technique: a borrowed brand, a credential form aimed off-site, a bait-shaped
+  // domain, or an obfuscated unpacker. Otherwise it stays a mild caution, so an
+  // honest shop with a lazy developer is never rated SUS for its sale banner.
+  const strongScamPhrase = hasStrongScamPhrase(matchedScamPhrases);
+  const deceptionContext =
+    hasBrandImpersonation || Boolean(insecureForm) || hasUnusualDomainStructure || hasScriptObfuscation;
+  const scamIsDeception = strongScamPhrase || (matchedScamPhrases.length > 0 && deceptionContext);
+
   // Build normalized observations object for the Rule Engine
   const observations = {
     targetHost,
@@ -252,7 +262,8 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
     scriptObfuscationPattern: "eval(unescape(...)) or eval(atob(...)) unpacker",
     thirdPartyIframesCount: thirdPartyFrames.length,
     thirdPartyIframeDomains: thirdPartyFrames.map(f => f.frameHost || "external").slice(0, 3).join(", "),
-    hasScamKeywords: matchedScamPhrases.length > 0,
+    hasScamKeywords: scamIsDeception,
+    hasWeakScamKeywords: !scamIsDeception && matchedScamPhrases.length > 0,
     scamPhrasesMatched: matchedScamPhrases.join(", ")
   };
 
