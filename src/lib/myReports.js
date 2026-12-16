@@ -29,6 +29,16 @@ export function getRememberedReports() {
   return read();
 }
 
+export function forgetReport(id) {
+  if (!id) return;
+  const next = read().filter((x) => x !== id);
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    // storage blocked: the entry stays until it is cleared
+  }
+}
+
 export function forgetReports() {
   try {
     localStorage.removeItem(KEY);

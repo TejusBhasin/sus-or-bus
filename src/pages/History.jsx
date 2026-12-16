@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
-import { Download, Loader2 } from 'lucide-react';
+import { Download, Loader2, RotateCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import TopNav from '@/components/susbus/TopNav';
 import Footer from '@/components/susbus/Footer';
 import RecentReports from '@/components/susbus/RecentReports';
-import { getRememberedReports } from '@/lib/myReports';
+import { getRememberedReports, rememberReport, forgetReport } from '@/lib/myReports';
+import { analyzeContent } from '@/lib/analyzeContent';
 
 function csvCell(value) {
   const s = String(value ?? '');
@@ -17,6 +18,8 @@ export default function History() {
   const [items, setItems] = useState(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
+  const [rechecking, setRechecking] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
 
   useEffect(() => {
     loadPage();
@@ -87,6 +90,41 @@ export default function History() {
     }
   }
 
+  // A report is a snapshot: it keeps the rules it was scored with. This runs the
+  // saved site checks again under the current rules and swaps each entry for the
+  // fresh verdict. One failure leaves that entry exactly as it was.
+  async function recheckAll() {
+    if (rechecking) return;
+    setRechecking(true);
+    setProgress({ done: 0, total: 0 });
+    try {
+      const ids = getRememberedReports();
+      const page = await base44.entities.Report.filter(
+        { id: { $in: ids }, input_type: 'url' },
+        { sort: '-created_date', limit: 30 }
+      );
+      const targets = page.items.filter((r) => r.url);
+      setProgress({ done: 0, total: targets.length });
+      for (let i = 0; i < targets.length; i += 1) {
+        const report = targets[i];
+        try {
+          const res = await analyzeContent({ inputType: 'url', content: report.url });
+          const newId = res?.data?.reportId;
+          if (newId) {
+            rememberReport(newId);
+            forgetReport(report.id);
+          }
+        } catch {
+          // keep the old verdict for this one
+        }
+        setProgress({ done: i + 1, total: targets.length });
+      }
+      await loadPage();
+    } finally {
+      setRechecking(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <TopNav />
@@ -103,18 +141,35 @@ export default function History() {
             View your threat landscape dashboard →
           </Link>
 
-          <Button
-            onClick={exportCsv}
-            disabled={exporting || !items || items.length === 0}
-            className="w-full shrink-0 sm:w-auto"
-          >
-            {exporting ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <Download className="w-4 h-4 mr-2" />
-            )}
-            {exporting ? 'Preparing CSV…' : 'Download all as CSV'}
-          </Button>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <Button
+              variant="outline"
+              onClick={recheckAll}
+              disabled={rechecking || exporting || !items || items.length === 0}
+              className="w-full shrink-0 sm:w-auto"
+            >
+              {rechecking ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <RotateCw className="w-4 h-4 mr-2" />
+              )}
+              {rechecking
+                ? `Re-checking ${progress.done} of ${progress.total}…`
+                : 'Re-check with current rules'}
+            </Button>
+            <Button
+              onClick={exportCsv}
+              disabled={exporting || rechecking || !items || items.length === 0}
+              className="w-full shrink-0 sm:w-auto"
+            >
+              {exporting ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Download className="w-4 h-4 mr-2" />
+              )}
+              {exporting ? 'Preparing CSV…' : 'Download all as CSV'}
+            </Button>
+          </div>
         </div>
 
         {items && items.length === 0 && !loading && (
