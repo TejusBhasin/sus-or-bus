@@ -16,6 +16,7 @@ import { analyzeSecurityHeaders } from "./security-headers.ts";
 import { extractPolicyLinks, inspectPolicies } from "./policy-analyzer.ts";
 import { runBrowserAnalysis } from "./browser-client.ts";
 import { normalizeAndDeduplicateFindings, calculateRiskScore } from "./scorer.ts";
+import { matchSusKeywords, formatSusMatches } from "./susKeywords.ts";
 import { generateAiSynthesis } from "./synthesizer.ts";
 import { gatherTrustSignals, trustFindings, trustCoverage, trustSummary } from "./trust.ts";
 import { lookupPopularity, popularityFindings, reputationFloor } from "./popularity.ts";
@@ -214,6 +215,33 @@ export async function runFullScan(targetInput, options = {}) {
     ...trustFindings(trust, httpsWorked),
     ...popularityFindings(popularity)
   ];
+
+  // A name is chosen on purpose: bait wording in the address ("free-iphone",
+  // "claim-prize") is decisive on its own, however ordinary the page looks.
+  const addressMatches = matchSusKeywords(page.url);
+  if (addressMatches.length > 0) {
+    const bait = formatSusMatches(addressMatches);
+    allFindings.push({
+      id: "ADDRESS_SCAM_WORDING",
+      category: "reputation",
+      subcategory: "domain",
+      title: "The address itself uses scam wording",
+      summary: `The address contains wording from the scam catalog (${bait}). Scam addresses are named after the bait they promise, so this is a direct warning sign that does not depend on what the page says.`,
+      evidence: `Matched in the address: ${bait}.`,
+      whyItMatters: "A name is chosen deliberately; a real business does not register bait wording.",
+      recommendation: "Do not enter details or pay anything on this address.",
+      severity: "high",
+      confidence: "high",
+      source: "Address Inspection",
+      status: "detected",
+      level: "bad",
+      simpleTitle: "The name is built out of bait",
+      simpleSummary: `The address itself uses words like ${formatSusMatches(addressMatches, 3)}, the bait scam sites are named after.`,
+      simpleWhy: "Nobody names a real shop after a prize.",
+      simpleRecommendation: "Leave the page and do not enter any details.",
+      simple: `The address itself uses words like ${formatSusMatches(addressMatches, 3)}.`
+    });
+  }
 
   // If browser analysis found additional runtime issues, incorporate findings from knowledge base
   if (browserResult.completed && browserResult.observations) {

@@ -44,6 +44,10 @@ export default function Home() {
   const [docFile, setDocFile] = useState(null);
 
   useEffect(() => {
+    // The URL and Text boxes are an explicit choice: a word like "free" must
+    // never flip the box while someone is typing a link. Detection only helps
+    // the specialist tabs, where a paste usually reveals what it really is.
+    if (inputType === 'url' || inputType === 'text') return;
     if (inputType !== 'document' && inputType !== 'image' && content.trim().length > 6) {
       const detected = detectInputType(content);
       if (detected !== inputType) setInputType(detected);

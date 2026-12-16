@@ -153,7 +153,7 @@ function bytesOf(text) {
 // ---------------------------------------------------------------------------
 // Domain / address analysis
 
-export function analyzeDomain(host, isHttps, fullUrl = '') {
+export function analyzeDomain(host, isHttps, fullUrl = '', reached = true) {
   const findings = [];
   const tld = host.split('.').pop() || '';
 
@@ -161,12 +161,13 @@ export function analyzeDomain(host, isHttps, fullUrl = '') {
   // catches an address like free-iphone-15-giftcard-lol.xyz/claim-login even
   // when the page never loads.
   const urlMatches = matchSusKeywords(fullUrl || host);
-  const urlSignal = susKeywordSignal(urlMatches);
-  if (urlSignal !== 'none') {
-    const strong = urlSignal === 'strong';
+  if (urlMatches.length > 0) {
+    // An address is chosen on purpose: nobody names a domain "free-iphone" by
+    // accident. Any bait wording in the name is a decisive signal, whether or
+    // not the page behind it loads.
     pushFinding(findings, {
       title: 'The address itself uses scam wording',
-      severity: strong ? 'bad' : 'warning',
+      severity: 'bad',
       category: 'reputation',
       description: `The address contains known scam wording (${formatSusMatches(urlMatches)}). Scam addresses are usually named after the bait they promise, so wording like this in the address is a direct warning sign that does not depend on the page loading.`,
       simpleDescription: `The address itself is built out of scam words (${formatSusMatches(urlMatches, 3)}). Real businesses do not name themselves like this.`
@@ -242,7 +243,9 @@ export function analyzeDomain(host, isHttps, fullUrl = '') {
       description: 'The page loaded over plain HTTP, so traffic between the visitor and the site is not encrypted or authenticated in transit.',
       simpleDescription: 'Data sent to this site travels unencrypted, so others on the network could read or change it.'
     });
-  } else {
+  } else if (reached) {
+    // Only claim the connection is encrypted when something actually answered:
+    // an address that never loaded must not collect good marks for its scheme.
     pushFinding(findings, {
       title: 'HTTPS encryption in use',
       severity: 'good',

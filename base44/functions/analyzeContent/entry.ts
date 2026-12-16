@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { normalizeUrl, safeFetch } from '../../shared/urlSafety.ts';
+import { resolveAndValidate } from '../../shared/scan/dns.ts';
 import { looksBinary, transcribeUploadedFile } from '../../shared/fileText.ts';
 import { runFullScan } from '../../shared/scan/site.ts';
 import { gatherTrustSignals, trustFindings } from '../../shared/scan/trust.ts';
@@ -204,12 +205,25 @@ export default async function(req) {
         });
       }
 
+      // A name with no DNS record has no page behind it. Resolving first keeps a
+      // parked or proxy response from being reported as the site's own content,
+      // and gives a dead address the verdict it deserves.
+      let domainDead = false;
+      try {
+        await resolveAndValidate(norm.host);
+      } catch (e) {
+        const code = e && e.code;
+        if (code === 'DNS_LOOKUP_FAILED' || code === 'DNS_NO_RECORDS') domainDead = true;
+      }
+
       // --- heuristic engine (headers, trackers, policies, vectors) ---
       let scan = null;
-      try {
-        scan = await runFullScan(url);
-      } catch (e) {
-        console.log('heuristic scan failed, using basic pipeline:', String(e && e.message));
+      if (!domainDead) {
+        try {
+          scan = await runFullScan(url);
+        } catch (e) {
+          console.log('heuristic scan failed, using basic pipeline:', String(e && e.message));
+        }
       }
       if (scan) {
         const points = scan.findings.map((f) => ({
@@ -389,7 +403,9 @@ export default async function(req) {
       }
 
       // --- fallback: basic fetch (SSRF-safe, redirect-validated, byte-capped) ---
-      const fetchResult = await safeFetch(url, { maxBytes: PAGE_MAX_BYTES, timeoutMs: 15000 });
+      const fetchResult = domainDead
+        ? { ok: false, error: 'The address could not be found (DNS lookup failed)', status: 0, finalUrl: url, headers: {}, text: '', contentType: '' }
+        : await safeFetch(url, { maxBytes: PAGE_MAX_BYTES, timeoutMs: 15000 });
       let pageHtml = '';
       let isHttps = norm.protocol === 'https:';
       let htmlAnalysis = null;
@@ -431,16 +447,19 @@ export default async function(req) {
         });
       }
 
-      findings.push(...analyzeDomain(norm.host, isHttps, url));
+      findings.push(...analyzeDomain(norm.host, isHttps, url, fetchResult.ok));
 
       // Certificate, registry and review checks run on this path too, so a scan
       // that fell back to the basic pipeline still reports them instead of
-      // quietly dropping the trust signals.
-      try {
-        const trust = await gatherTrustSignals(norm.host, url);
-        findings.push(...trustFindings(trust, isHttps));
-      } catch (e) {
-        console.log('trust signals unavailable:', String(e && e.message));
+      // quietly dropping the trust signals. A name that does not resolve has no
+      // certificate or site to describe, so nothing is looked up for it.
+      if (!domainDead) {
+        try {
+          const trust = await gatherTrustSignals(norm.host, url);
+          findings.push(...trustFindings(trust, isHttps));
+        } catch (e) {
+          console.log('trust signals unavailable:', String(e && e.message));
+        }
       }
 
       if (pageHtml) {
