@@ -3,8 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Loader2, Save, CheckCircle2 } from 'lucide-react';
-import { extensionConfig } from '@/functions/extensionConfig';
-import { saveExtensionConfig } from '@/functions/saveExtensionConfig';
+import { invoke } from '@/lib/backend';
 
 // Owner form for the live extension configuration. Saved values are fetched
 // by the published extension as data within a day — no Chrome Web Store
@@ -21,7 +20,7 @@ export default function ExtensionConfigForm() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    extensionConfig({})
+    invoke('extensionConfig', {})
       .then((res) => {
         const c = res.data?.config || {};
         if (Array.isArray(c.trusted_domains) && c.trusted_domains.length) setDomains(c.trusted_domains.join('\n'));
@@ -40,7 +39,7 @@ export default function ExtensionConfigForm() {
     setSaved(false);
     setSaving(true);
     try {
-      const res = await saveExtensionConfig({
+      const res = await invoke('saveExtensionConfig', {
         trusted_domains: domains.split('\n').map((s) => s.trim()).filter(Boolean),
         cache_days: Number(cacheDays),
         max_cache_entries: Number(maxEntries),

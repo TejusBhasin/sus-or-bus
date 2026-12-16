@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { KeyRound, Loader2, CheckCircle2 } from 'lucide-react';
-import { setAccountPassword } from '@/functions/setAccountPassword';
+import { invoke } from '@/lib/backend';
 
 // Shown right after an account-key (salt-hash) sign-in: the user must set
 // a real password before the old key stops being the way in.
@@ -26,7 +26,7 @@ export default function SetPasswordPrompt({ token, onDone }) {
     }
     setLoading(true);
     try {
-      const res = await setAccountPassword({ token, newPassword: password });
+      const res = await invoke('setAccountPassword', { token, newPassword: password });
       if (res.data?.error) {
         setError(res.data.error);
       } else {

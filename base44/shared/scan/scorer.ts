@@ -128,8 +128,21 @@ export function calculateRiskScore(findings = [], options = {}) {
     vectorDeductions.telemetry += trackerPenalty;
   }
 
+  // Configuration gaps and newness are context, not evidence of fraud. A scan
+  // with no actual threat finding is therefore never pushed into SUS by them
+  // alone: three cautions about headers, archiving and age still mean BUS.
+  const hasThreat = findings.some((f) => f.level === "bad");
+  const warningCap = Number(scoring.limits?.maxDeductionWithoutThreat) || 30;
+  const effectiveDeduction = hasThreat ? totalDeduction : Math.min(totalDeduction, warningCap);
+
   // Calculate score bounded between minScore (0) and maxScore (100)
-  const score = Math.max(scoring.minScore, Math.min(scoring.maxScore, Math.round(scoring.baseScore - totalDeduction)));
+  let score = Math.max(scoring.minScore, Math.min(scoring.maxScore, Math.round(scoring.baseScore - effectiveDeduction)));
+
+  // Independent popularity corroboration lifts the floor for long-established,
+  // widely used domains, so a household name is not rated SUS over missing
+  // hardening. It never applies when the evidence shows an actual threat.
+  const floor = Number(options.scoreFloor) || 0;
+  if (floor > 0 && !hasThreat && score < floor) score = floor;
 
   // Resolve verdict from knowledge base
   let verdictObj = verdicts.verdicts.find(v => score >= v.minScore && score <= v.maxScore);
@@ -169,7 +182,7 @@ export function calculateRiskScore(findings = [], options = {}) {
     },
     counts,
     vectors,
-    totalDeduction: Math.round(totalDeduction),
+    totalDeduction: Math.round(effectiveDeduction),
     scoringVersion: scoring.version
   };
 }

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { adminGate } from '@/functions/adminGate';
+import { invoke } from '@/lib/backend';
 import { Loader2, Lock } from 'lucide-react';
 
 // Locked front door of /admin: the password is checked on the server.
@@ -16,7 +16,7 @@ export default function AdminPasswordGate({ onUnlock }) {
     setError('');
     setLoading(true);
     try {
-      const res = await adminGate({ password });
+      const res = await invoke('adminGate', { password });
       if (res.data?.ok) {
         try {
           sessionStorage.setItem('sb_admin_unlocked', '1');

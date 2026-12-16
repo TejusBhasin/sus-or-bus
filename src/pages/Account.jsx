@@ -5,7 +5,7 @@ import Footer from '@/components/susbus/Footer';
 import { Button } from '@/components/ui/button';
 import { Loader2, LogOut, Mail, ShieldCheck, LogIn, UserPlus } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { linkProvider } from '@/functions/linkProvider';
+import { invoke } from '@/lib/backend';
 import { loadAccount, saveLists } from '@/lib/auth/api';
 import { clearSession, getSession, patchSession, stashRecoveryCode, takeRecoveryCode } from '@/lib/auth/session';
 import { cameFromProvider, linkPlatformAccount, startProvider } from '@/lib/auth/providers';
@@ -87,7 +87,7 @@ export default function Account() {
     setLinkError('');
     setLinkBusy(true);
     try {
-      const res = await linkProvider({ token: session.token, provider });
+      const res = await invoke('linkProvider', { token: session.token, provider });
       const data = res?.data || {};
       if (data.error) setLinkError(data.error);
       else setIdentities(data.identities || []);

@@ -2,7 +2,7 @@
 // turning the platform session it brings into the site's own account.
 import { getAccessToken } from "@base44/sdk";
 import { appParams } from "@/lib/app-params";
-import { platformSignIn } from "@/functions/platformSignIn";
+import { invoke } from "@/lib/backend";
 import { signInWithProvider } from "@/lib/authMfaFlow";
 import { rememberReturnTo, safeReturnTo } from "@/lib/auth/returnTo";
 import { saveSession } from "@/lib/auth/session";
@@ -40,7 +40,7 @@ export function linkPlatformAccount() {
   if (!linking) {
     linking = (async () => {
       try {
-        const res = await platformSignIn({ platformToken: platformToken() });
+        const res = await invoke("platformSignIn", { platformToken: platformToken() });
         const data = res?.data || {};
         if (!data.token) return null;
         saveSession(data, "provider");

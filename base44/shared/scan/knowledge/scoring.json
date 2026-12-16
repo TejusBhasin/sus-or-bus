@@ -38,6 +38,7 @@
     "CODE_BROWSER_CONSOLE_ERRORS": 4
   },
   "limits": {
-    "maxDeductionPerCategory": 60
+    "maxDeductionPerCategory": 60,
+    "maxDeductionWithoutThreat": 30
   }
 }

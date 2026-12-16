@@ -412,7 +412,17 @@ export default async function(req) {
         }
       } else {
         preview.fetchError = fetchResult.error;
-        findings.push({
+        // An address with no DNS record is not a working site at all. Calling
+        // that "safe" would be the worst answer the scanner could give, so it
+        // is reported as a finding that sinks the verdict.
+        const dnsDead = /could not be found|dns|not\s?found|enotfound/i.test(String(fetchResult.error || ''));
+        findings.push(dnsDead ? {
+          title: 'The address does not exist',
+          severity: 'critical',
+          category: 'security',
+          description: `No DNS record answers for this address (${fetchResult.error}), so no site can load there. A link to a name that does not resolve is dead or not yet live, and any message that sends you to it cannot be trusted.`,
+          simple_description: 'This web address does not lead anywhere: nothing answers at that name. Treat any message that sent you here as unreliable.'
+        } : {
           title: 'The page itself could not be loaded',
           severity: 'warning',
           category: 'security',

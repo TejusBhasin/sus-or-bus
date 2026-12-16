@@ -1,16 +1,16 @@
-import React, { useState } from 'react';
-import { Loader2, ExternalLink, ShieldCheck, Search } from 'lucide-react';
-import { findAlternatives } from '@/functions/findAlternatives';
+import React, { useEffect, useState } from 'react';
+import { Loader2, ExternalLink, ShieldCheck } from 'lucide-react';
+import { invoke } from '@/lib/backend';
 
 export default function AlternativesCard({ url, context }) {
-  const [state, setState] = useState('idle'); // idle | loading | done | error
+  const [state, setState] = useState('loading'); // loading | done | error
   const [alts, setAlts] = useState([]);
   const [purpose, setPurpose] = useState('');
 
   const lookup = async () => {
     setState('loading');
     try {
-      const res = await findAlternatives({ url, context: context || '' });
+      const res = await invoke('findAlternatives', { url, context: context || '' });
       if (res.data?.error) throw new Error(res.data.error);
       setAlts(res.data?.alternatives || []);
       setPurpose(res.data?.purpose || '');
@@ -20,28 +20,19 @@ export default function AlternativesCard({ url, context }) {
     }
   };
 
+  // Look it up as soon as the card appears: the visitor should not have to ask
+  // twice for something the report already gives us the context for.
+  useEffect(() => {
+    lookup();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url]);
+
   return (
     <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5">
       <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground mb-3">
         <ShieldCheck className="w-3.5 h-3.5" />
         safer alternatives
       </div>
-
-      {state === 'idle' && (
-        <>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            This site was rated SUS. Let Sus or Bus work out what it claims to offer and find well-known sites that do
-            the same job safely.
-          </p>
-          <button
-            onClick={lookup}
-            className="mt-4 inline-flex items-center gap-2 min-h-11 px-5 rounded-xl bg-emerald-500 text-white font-semibold text-sm hover:bg-emerald-600 transition-colors"
-          >
-            <Search className="w-4 h-4" />
-            Find alternative websites
-          </button>
-        </>
-      )}
 
       {state === 'loading' && (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">

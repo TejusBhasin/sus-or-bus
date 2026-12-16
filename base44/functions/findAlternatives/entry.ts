@@ -8,7 +8,9 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 // Fallback path: a built-in catalog matched on the address, so the feature
 // always answers something useful even if the AI call fails.
 
-const AI_MODEL = 'gemini_3_8_flash';
+// The only model family that accepts add_context_from_internet (web search),
+// which this lookup needs to know what a site actually is.
+const AI_MODEL = 'gemini_3_flash';
 
 // One AI answer per host per hour, so repeat lookups (and a reload) cost nothing.
 const cache = new Map();

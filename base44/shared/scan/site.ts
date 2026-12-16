@@ -18,6 +18,7 @@ import { runBrowserAnalysis } from "./browser-client.ts";
 import { normalizeAndDeduplicateFindings, calculateRiskScore } from "./scorer.ts";
 import { generateAiSynthesis } from "./synthesizer.ts";
 import { gatherTrustSignals, trustFindings, trustCoverage, trustSummary } from "./trust.ts";
+import { lookupPopularity, popularityFindings, reputationFloor } from "./popularity.ts";
 import { metadata, findings as kbFindings, renderTemplate } from "./knowledge/index.ts";
 
 export const SOURCE_LIMIT = 20_000;
@@ -66,7 +67,7 @@ function pickSecurityHeaders(headers) {
  * report: one finding explaining the wall, and a verdict that covers only what
  * was actually observable (address, transport, response headers).
  */
-function buildLimitedScan(page, wall, targetHost, trust) {
+function buildLimitedScan(page, wall, targetHost, trust, popularity) {
   const vendor = wall.vendor || "the site";
   const httpsWorked = page.url.startsWith("https:") && page.status > 0;
   const finding = {
@@ -95,9 +96,10 @@ function buildLimitedScan(page, wall, targetHost, trust) {
     nerd: `HTTP ${page.status} challenge page (${wall.reason || "unnamed vendor"}).`
   };
 
-  const findings = [finding, ...trustFindings(trust, httpsWorked)];
+  const findings = [finding, ...trustFindings(trust, httpsWorked), ...popularityFindings(popularity)];
   const { score, verdict, verdictDetails, counts, vectors } = calculateRiskScore(findings, {
-    trackers: []
+    trackers: [],
+    scoreFloor: reputationFloor(popularity)
   });
 
   const note = `${vendor} bot protection answered with a challenge page (HTTP ${page.status}), so the page itself could not be read. This verdict covers the address, the connection and the response headers only.`;
@@ -182,10 +184,13 @@ export async function runFullScan(targetInput, options = {}) {
   // come from plain public requests and do not depend on page content, so a
   // site that blocks the scanner still gets them.
   const httpsWorked = page.url.startsWith("https:") && page.status > 0;
-  const trust = await gatherTrustSignals(targetHost, page.url);
+  const [trust, popularity] = await Promise.all([
+    gatherTrustSignals(targetHost, page.url),
+    lookupPopularity(targetHost)
+  ]);
 
   if (wall.blocked) {
-    return buildLimitedScan(page, wall, targetHost, trust);
+    return buildLimitedScan(page, wall, targetHost, trust, popularity);
   }
 
   // Layer C: Static Document Analysis
@@ -206,7 +211,8 @@ export async function runFullScan(targetInput, options = {}) {
     ...staticResult.findings,
     ...headerFindings,
     ...termsFindings,
-    ...trustFindings(trust, httpsWorked)
+    ...trustFindings(trust, httpsWorked),
+    ...popularityFindings(popularity)
   ];
 
   // If browser analysis found additional runtime issues, incorporate findings from knowledge base
@@ -243,7 +249,8 @@ export async function runFullScan(targetInput, options = {}) {
 
   const deduplicatedFindings = normalizeAndDeduplicateFindings(allFindings);
   const { score, verdict, verdictDetails, counts, vectors } = calculateRiskScore(deduplicatedFindings, {
-    trackers: staticResult.trackers
+    trackers: staticResult.trackers,
+    scoreFloor: reputationFloor(popularity)
   });
 
   // Extract security headers for technical summary display
