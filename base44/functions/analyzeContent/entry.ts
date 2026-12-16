@@ -31,6 +31,8 @@ import {
 // Every scan runs fresh: the deterministic engine costs no AI credits, so
 // there is no shared cache — a site checked minutes ago is checked again.
 
+// The gate below accepts a yeskey, a real session or extension token, or a
+// short-lived scan pass. Browser headers are never accepted as proof.
 const PAGE_MAX_BYTES = 50000;
 // Ceiling on pasted text: a whole mailbox export must not hold the scanner.
 const MAX_TEXT_CHARS = 60000;

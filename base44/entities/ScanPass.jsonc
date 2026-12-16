@@ -1,0 +1,54 @@
+{
+  "name": "ScanPass",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "description": "Random single-purpose pass the app's pages and the extension send with a scan. Server-issued only, never shown to a person"
+    },
+    "ip": {
+      "type": "string",
+      "description": "Network the pass was issued to, used to cap how many passes one network can mint per hour"
+    },
+    "expires": {
+      "type": "string",
+      "description": "ISO timestamp after which the pass stops working"
+    },
+    "uses": {
+      "type": "number",
+      "default": 0,
+      "description": "Scans already run on this pass"
+    },
+    "max_uses": {
+      "type": "number",
+      "default": 25,
+      "description": "Scans this pass allows before it is spent"
+    }
+  },
+  "required": [
+    "code",
+    "expires"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

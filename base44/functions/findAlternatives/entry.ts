@@ -208,6 +208,7 @@ export default async function(req: Request): Promise<Response> {
     const body = await req.json().catch(() => ({}));
     // App-only: this is a feature of the app's own report page, not part of the
     // public API, so a yeskey does not open it.
+    // App-only: a session, an extension token or a scan pass — never a header.
     const access = await enforceApiAccess(req, base44, body, { count: false, keysAllowed: false });
     if (!access.ok) return refused(access);
     const url = typeof body?.url === 'string' ? body.url.trim() : '';

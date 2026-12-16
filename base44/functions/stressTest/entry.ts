@@ -188,7 +188,7 @@ async function runFuzz() {
 export default async function (req) {
   try {
     const body = await req.json().catch(() => ({}));
-    // Diagnostic tool: the app itself only, never the public API.
+    // Diagnostic tool: the app itself only (a session or a scan pass), never the public API.
     const access = await enforceApiAccess(req, createClientFromRequest(req), body, {
       count: false,
       keysAllowed: false

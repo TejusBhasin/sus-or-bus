@@ -14,6 +14,29 @@ const SETPASS_ENDPOINT = APP_ORIGIN + '/functions/setAccountPassword';
 const RECOVERY_ENDPOINT = APP_ORIGIN + '/functions/recoveryCode';
 const LISTS_ENDPOINT = APP_ORIGIN + '/functions/accountLists';
 const CONFIG_ENDPOINT = APP_ORIGIN + '/functions/extensionConfig';
+const PASS_ENDPOINT = APP_ORIGIN + '/functions/scanPass';
+
+// The scanner no longer accepts a request just because it names the app's
+// origin: a copied header proves nothing. The extension asks for a short-lived
+// pass and sends it with each scan instead.
+let cachedPass = { code: '', exp: 0 };
+
+async function getPass(force) {
+  if (!force && cachedPass.code && Date.now() < cachedPass.exp) return cachedPass.code;
+  try {
+    const resp = await fetch(PASS_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    const data = await resp.json().catch(() => null);
+    if (resp.ok && data && data.pass) {
+      cachedPass = { code: data.pass, exp: Date.now() + 10 * 60 * 1000 };
+      return data.pass;
+    }
+  } catch {}
+  return '';
+}
 const ALLOW_MS = 30 * 1000; // a "continue" is honored for 30s so the next page passes the gate
 
 const inflight = new Map(); // origin -> Promise<entry>
@@ -269,12 +292,19 @@ async function scanOrigin(origin) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 45000);
     try {
+      const pass = await getPass(attempt > 0);
       resp = await fetch(ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ inputType: 'url', content: origin }),
+        body: JSON.stringify({ inputType: 'url', content: origin, pass }),
         signal: ctrl.signal
       });
+      if (resp.status === 401) {
+        // the pass expired or was spent: ask for a new one and try again
+        lastErr = new Error('scan pass');
+        await getPass(true);
+        continue;
+      }
       lastErr = null;
       break;
     } catch (err) {
@@ -428,7 +458,7 @@ async function handleAlternatives(url) {
     const resp = await fetch(ALT_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url })
+      body: JSON.stringify({ url, pass: await getPass() })
     });
     const data = await resp.json().catch(() => null);
     if (!resp.ok || !data || data.error) throw new Error((data && data.error) || 'Lookup failed');

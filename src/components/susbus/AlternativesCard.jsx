@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, ExternalLink, ShieldCheck } from 'lucide-react';
-import { invoke } from '@/lib/backend';
+import { gatedInvoke } from '@/lib/appPass';
 
 export default function AlternativesCard({ url, context }) {
   const [state, setState] = useState('loading'); // loading | done | error
@@ -10,7 +10,7 @@ export default function AlternativesCard({ url, context }) {
   const lookup = async () => {
     setState('loading');
     try {
-      const res = await invoke('findAlternatives', { url, context: context || '' });
+      const res = await gatedInvoke('findAlternatives', { url, context: context || '' });
       if (res.data?.error) throw new Error(res.data.error);
       setAlts(res.data?.alternatives || []);
       setPurpose(res.data?.purpose || '');

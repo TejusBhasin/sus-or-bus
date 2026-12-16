@@ -1,32 +1,46 @@
 // The one gate every backend function runs through.
 //
-// Two kinds of caller get in:
-//   1. The app itself — its own pages (any *.base44.app / susorbus.com origin),
-//      the browser extensions, and any request carrying an app user token.
-//   2. A developer holding a yeskey: a 5000-character alphanumeric key tied to
-//      one email, capped at 1000 checks a calendar month.
-// Everything else — a bare curl, another service, an unknown website — is
+// Three kinds of caller get in, and each one proves itself with something a
+// script cannot simply type:
+//   1. A developer holding a yeskey: a 5000-character alphanumeric key tied to
+//      one account, capped at 1000 checks a calendar month.
+//   2. A signed-in app user or a browser extension, with the token it was
+//      issued — checked against the account that token belongs to.
+//   3. An anonymous visitor's browser, with a short-lived scan pass minted by
+//      the scanPass function.
+// Origin, Referer and Sec-Fetch headers are NOT proof of anything: any HTTP
+// client can set them, so they never let a request in. Everything else is
 // refused with 401 and pointed at the docs. A yeskey that is wrong, revoked or
 // over quota is refused too: the key is never ignored.
+
+import { findAccountByToken } from './accountAuth.ts';
 
 export const YESKEY_LENGTH = 5000;
 export const MONTHLY_LIMIT = 1000;
 export const DOCS_URL = 'https://susorbus.com/developers';
 
+// A scan pass: how long it lasts, how many scans it allows, and how many
+// passes one network may mint in an hour.
+export const PASS_MINUTES = 20;
+export const PASS_MAX_USES = 25;
+export const PASSES_PER_HOUR = 20;
+
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
-// Hosts that are this app: the published site, every platform host (preview,
-// editor, function URLs) and local development.
-const APP_HOST_SUFFIXES = [
-  'susorbus.com',
-  'base44.app',
-  'base44.com',
-  'wix.com',
-  'wixstatic.com',
-  'editorx.io'
-];
-const APP_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0'];
-const EXTENSION_SCHEMES = ['chrome-extension:', 'moz-extension:', 'safari-web-extension:', 'safari-extension:'];
+// The network a request came from, as far as the edge can tell. Used only to
+// cap how many scan passes one network may mint; nothing is granted on it.
+export function ipOf(req: Request): string {
+  const headers = req.headers;
+  const direct = (headers.get('cf-connecting-ip') || headers.get('x-real-ip') || '').trim();
+  if (direct) return direct;
+  const forwarded = (headers.get('x-forwarded-for') || '').trim();
+  if (forwarded) {
+    const parts = forwarded.split(',').map((p) => p.trim()).filter(Boolean);
+    // the last hop is the one the edge saw, not whatever the caller wrote first
+    if (parts.length) return parts[parts.length - 1];
+  }
+  return '';
+}
 
 export function generateYeskey(): string {
   const bytes = new Uint8Array(YESKEY_LENGTH);
@@ -40,45 +54,47 @@ export function currentPeriod(): string {
   return new Date().toISOString().slice(0, 7);
 }
 
-function hostOf(value: string): string {
+// A token the caller was actually issued: a browser extension's account token,
+// or a platform session. A made-up, expired or copied header matches nothing.
+async function tokenCaller(req: Request, base44: any): Promise<boolean> {
+  const raw = (req.headers.get('authorization') || '').trim();
+  if (!raw) return false;
+  const token = raw.replace(/^bearer\s+/i, '').trim();
+  if (token.length < 20) return false;
   try {
-    return new URL(value).hostname.toLowerCase();
+    const account = await findAccountByToken(base44, token);
+    if (account) return true;
   } catch {
-    return '';
+    // not an extension account token; the platform session is tried next
   }
-}
-
-function isAppHost(host: string): boolean {
-  if (!host) return false;
-  if (APP_HOSTS.includes(host)) return true;
-  return APP_HOST_SUFFIXES.some((suffix) => host === suffix || host.endsWith('.' + suffix));
-}
-
-// The app's own surfaces are recognised from what only a browser or the
-// platform can send: the app origin, an extension origin, an app user token, or
-// the browser's own Sec-Fetch headers. A plain HTTP client sends none of them.
-export function isAppCaller(req: Request): boolean {
-  const origin = req.headers.get('origin') || '';
-  const referer = req.headers.get('referer') || '';
-  const authorization = req.headers.get('authorization') || '';
-
-  if (authorization.trim().length > 20) return true;
-
-  // A browser always names its origin on a cross-origin POST. If it names one
-  // that is not this app and not an extension, the answer is no: another
-  // website's page is a stranger, not the app.
-  const named = origin && origin !== 'null' ? origin : referer;
-  if (named && named !== 'null') {
-    if (EXTENSION_SCHEMES.some((scheme) => named.toLowerCase().startsWith(scheme))) return true;
-    if (isAppHost(hostOf(named))) return true;
-    return false;
+  try {
+    const user = await base44.auth.me();
+    if (user && user.id) return true;
+  } catch {
+    // no session on this request
   }
-
-  // No origin at all: an extension worker or a same-origin call. A browser
-  // still adds Sec-Fetch-Mode; a script or a server does not.
-  if (req.headers.get('sec-fetch-mode')) return true;
-
   return false;
+}
+
+// A pass minted by scanPass: unexpired, and not yet spent.
+async function passCaller(base44: any, req: Request, body: any): Promise<boolean> {
+  const headerPass = (req.headers.get('x-scan-pass') || '').trim();
+  const bodyPass = typeof body?.pass === 'string' ? body.pass.trim() : '';
+  const code = headerPass || bodyPass;
+  if (!code) return false;
+  const found = await base44.asServiceRole.entities.ScanPass.filter({ code }, '-created_date', 1);
+  const record = Array.isArray(found) ? found[0] : null;
+  if (!record) return false;
+  if (!(Date.parse(String(record.expires || '')) > Date.now())) return false;
+  const uses = Number(record.uses || 0);
+  const max = Number(record.max_uses || PASS_MAX_USES);
+  if (uses >= max) return false;
+  try {
+    await base44.asServiceRole.entities.ScanPass.update(record.id, { uses: uses + 1 });
+  } catch {
+    // counting is best-effort; a spent pass still scanned
+  }
+  return true;
 }
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -214,7 +230,8 @@ export async function enforceApiAccess(
     return { ok: true, mode: 'yeskey', remaining: MONTHLY_LIMIT - used, yeskey, record };
   }
 
-  if (isAppCaller(req)) return { ok: true, mode: 'app' };
+  if (await tokenCaller(req, base44)) return { ok: true, mode: 'app' };
+  if (await passCaller(base44, req, body)) return { ok: true, mode: 'app' };
 
   return {
     ok: false,

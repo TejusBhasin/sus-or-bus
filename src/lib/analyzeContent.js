@@ -1,13 +1,14 @@
-import { base44 } from '@/api/base44Client';
+import { gatedInvoke } from '@/lib/appPass';
 
 // Checks run through the app's own domain (same-origin), not a third-party
 // API host, so a network that blocks or throttles that host can never break a
-// scan. A dropped connection is retried once before it surfaces as an error.
+// scan. Every call carries the short-lived pass the scanner now requires.
+// A dropped connection is retried once before it surfaces as an error.
 export async function analyzeContent(payload) {
   let lastError = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      return await base44.functions.invoke('analyzeContent', payload);
+      return await gatedInvoke('analyzeContent', payload);
     } catch (err) {
       lastError = err;
       // A real answer from the server (400/500 with a body) is not retried.

@@ -27,6 +27,7 @@ import { findAccountByToken, isBlockedEmail } from '../../shared/accountAuth.ts'
 // validates the key and then calls analyzeContent with it, so there is exactly
 // one scan pipeline and one quota counter (analyzeContent's gate counts it).
 
+// Key management needs the owner's own session; a scan needs the key itself.
 const SCAN_ENDPOINT = 'https://susbus.base44.app/functions/analyzeContent';
 const PUBLIC_TYPES = ['url', 'text', 'email'];
 const MAX_CONTENT_CHARS = 60000;
