@@ -15,6 +15,11 @@ for (const f of findings.findings) {
  */
 export function evaluateConditions(conditions, obs) {
   for (const [key, expected] of Object.entries(conditions)) {
+    // A rule only speaks for a fact this pass actually measured. The HTML pass
+    // never reads response headers, so without this guard every "header is
+    // missing" rule fires on pages whose headers were never looked at, and a
+    // site that does send a CSP gets marked down for not sending one.
+    if (!(key in obs)) return false;
     switch (key) {
       case "protocolEquals":
         if (obs.protocol !== expected) return false;

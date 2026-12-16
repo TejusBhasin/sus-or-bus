@@ -191,9 +191,18 @@ export function analyzeDomain(host, isHttps, fullUrl = '') {
       simpleDescription: 'The address contains special letters. That is allowed, but it is also a trick scammers use to fake well-known names, so double-check the spelling.'
     });
   }
+  const hostLabels = host.split('.');
   for (const entry of BRANDS) {
     const token = entry[0];
     const official = entry[1];
+    // The brand's own namespace is not impersonation: about.google is Google,
+    // and so is paypal.co.uk. Only a brand used as part of a longer label
+    // (paypal-secure.com) or buried under another domain (google.evil.com) is.
+    const at = hostLabels.indexOf(token);
+    const labelsAfter = at === -1 ? -1 : hostLabels.length - at - 1;
+    const brandOwnsHost =
+      at !== -1 && (labelsAfter === 0 || labelsAfter === 1 || (labelsAfter === 2 && hostLabels[at + 1].length === 2));
+    if (brandOwnsHost) continue;
     if (host.indexOf(token) !== -1 && !official.some((d) => host === d || host.endsWith('.' + d))) {
       pushFinding(findings, {
         title: 'Address imitates a well-known brand',

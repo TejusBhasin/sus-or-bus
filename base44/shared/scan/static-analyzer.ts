@@ -199,10 +199,25 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
   const isLong = targetHost.replace(/\./g, "").length > 30;
   const hasUnusualDomainStructure = freeTld || hyphens >= 3 || isLong;
 
+  // A brand only counts as borrowed when it is a fragment of a label rather
+  // than the domain's own name. "about.google" and "paypal.co.uk" belong to the
+  // brand; "paypal-secure.com" and "google.evil.com" do not.
+  const hostLabels = targetHost.split(".");
   let brandMatched = null;
   let hasBrandImpersonation = false;
   for (const b of phishing.brands) {
-    if (targetHost.includes(b) && targetHost !== b && !targetHost.endsWith("." + b + ".com") && !targetHost.endsWith("." + b + ".org")) {
+    if (!targetHost.includes(b)) continue;
+    const at = hostLabels.indexOf(b);
+    if (at === -1) {
+      brandMatched = b;
+      hasBrandImpersonation = true;
+      break;
+    }
+    const labelsAfter = hostLabels.length - at - 1;
+    // 0: the brand is the TLD itself (about.google); 1: brand.com;
+    // 2 with a two-letter middle label: brand.co.uk
+    const brandOwnsHost = labelsAfter === 0 || labelsAfter === 1 || (labelsAfter === 2 && hostLabels[at + 1].length === 2);
+    if (!brandOwnsHost) {
       brandMatched = b;
       hasBrandImpersonation = true;
       break;

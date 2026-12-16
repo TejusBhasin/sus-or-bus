@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import TopNav from '@/components/susbus/TopNav';
 import Footer from '@/components/susbus/Footer';
 import RecentReports from '@/components/susbus/RecentReports';
+import { getRememberedReports } from '@/lib/myReports';
 
 function csvCell(value) {
   const s = String(value ?? '');
@@ -14,8 +15,6 @@ function csvCell(value) {
 
 export default function History() {
   const [items, setItems] = useState(null);
-  const [cursor, setCursor] = useState(null);
-  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
@@ -23,13 +22,23 @@ export default function History() {
     loadPage();
   }, []); // eslint-disable-line
 
-  async function loadPage(cur = null) {
+  // Only the verdicts this device created. Reports are written by the scanner,
+  // not by a signed-in person, so the id list kept on the device is what makes
+  // this list the visitor's own instead of everyone's.
+  async function loadPage() {
+    const ids = getRememberedReports();
+    if (ids.length === 0) {
+      setItems([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
-      const page = await base44.entities.Report.filter({}, { sort: '-created_date', limit: 50, cursor: cur });
-      setItems((prev) => (cur && prev ? [...prev, ...page.items] : page.items));
-      setCursor(page.next_cursor);
-      setHasMore(page.has_more);
+      const page = await base44.entities.Report.filter(
+        { id: { $in: ids } },
+        { sort: '-created_date', limit: 200 }
+      );
+      setItems(page.items);
     } finally {
       setLoading(false);
     }
@@ -40,22 +49,17 @@ export default function History() {
     if (exporting) return;
     setExporting(true);
     try {
-      const rows = [];
-      let cur = null;
-      for (;;) {
-        const page = await base44.entities.Report.filter(
-          {},
-          {
-            sort: '-created_date',
-            limit: 500,
-            cursor: cur,
-            fields: ['input_type', 'url', 'input_content', 'verdict', 'score', 'simple_summary', 'summary', 'created_date']
-          }
-        );
-        rows.push(...page.items);
-        if (!page.has_more) break;
-        cur = page.next_cursor;
-      }
+      const ids = getRememberedReports();
+      if (ids.length === 0) return;
+      const page = await base44.entities.Report.filter(
+        { id: { $in: ids } },
+        {
+          sort: '-created_date',
+          limit: 200,
+          fields: ['input_type', 'url', 'input_content', 'verdict', 'score', 'simple_summary', 'summary', 'created_date']
+        }
+      );
+      const rows = page.items;
       const lines = [['Date', 'Type', 'Target', 'Verdict', 'Score', 'Summary'].join(',')];
       for (const r of rows) {
         lines.push(
@@ -89,7 +93,7 @@ export default function History() {
       <div className="max-w-2xl mx-auto px-5 py-8 pb-safe">
         <h1 className="text-3xl font-black tracking-tighter">Report history</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Every verdict Sus or Bus has saved, newest first — download them all as a CSV to review outside the app.
+          The verdicts saved on this device, newest first. Nobody else's checks appear here, and you can download yours as a CSV.
         </p>
         <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link
@@ -129,16 +133,6 @@ export default function History() {
           <div className="mt-6 flex justify-center">
             <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
           </div>
-        )}
-
-        {hasMore && !loading && (
-          <Button
-            variant="outline"
-            onClick={() => loadPage(cursor)}
-            className="mt-4 bg-card/60 border-border text-foreground hover:bg-secondary"
-          >
-            Load more
-          </Button>
         )}
 
         <Footer />

@@ -25,6 +25,7 @@ import ScanExtras from '@/components/susbus/scanreport/ScanExtras';
 import ShareButtons from '@/components/susbus/ShareButtons';
 import { analyzeContent } from '@/lib/analyzeContent';
 import { setPendingReport, getPendingReport, clearPendingReport, setAnalyzeError } from '@/lib/pendingReport';
+import { rememberReport } from '@/lib/myReports';
 
 const typeIcon = { url: Globe, html: Code2, code: Code2, email: Mail, text: FileText, terms: Scale, document: FileText, image: FileText };
 const typeLabelKey = { url: 'tab_url', html: 'tab_html', code: 'tab_code', email: 'tab_email', text: 'tab_text', terms: 'tab_terms', document: 'tab_doc', image: 'tab_image' };
@@ -93,6 +94,7 @@ export default function Report() {
           navigate('/', { replace: true });
           return;
         }
+        rememberReport(reportId);
         navigate(`/report/${reportId}`, { replace: true });
       })
       .catch((err) => {
