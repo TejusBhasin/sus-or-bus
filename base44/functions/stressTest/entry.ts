@@ -9,6 +9,8 @@
 // the exposure is unchanged. Trust, popularity and browser layers are skipped
 // by default because they dominate runtime and are exercised separately.
 
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { enforceApiAccess, refused } from '../../shared/apiGate.ts';
 import { runFullScan } from '../../shared/scan/site.ts';
 import { normalizeUrl } from '../../shared/scan/url.ts';
 import { resolveAndValidate } from '../../shared/scan/dns.ts';
@@ -186,6 +188,12 @@ async function runFuzz() {
 export default async function (req) {
   try {
     const body = await req.json().catch(() => ({}));
+    // Diagnostic tool: the app itself only, never the public API.
+    const access = await enforceApiAccess(req, createClientFromRequest(req), body, {
+      count: false,
+      keysAllowed: false
+    });
+    if (!access.ok) return refused(access);
     const mode = body.mode === 'random' ? 'random' : 'urls';
 
     if (mode === 'random') {

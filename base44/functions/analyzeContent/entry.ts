@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { enforceApiAccess, refused } from '../../shared/apiGate.ts';
 import { normalizeUrl, safeFetch } from '../../shared/urlSafety.ts';
 import { resolveAndValidate } from '../../shared/scan/dns.ts';
 import { looksBinary, transcribeUploadedFile } from '../../shared/fileText.ts';
@@ -110,6 +111,12 @@ export default async function(req) {
     } catch {
       return Response.json({ error: 'The request body was not valid JSON' }, { status: 400 });
     }
+    // Access gate: the app's own pages and extensions get through, and every
+    // other caller needs a yeskey, which is validated here and has this check
+    // counted against its 1000-a-month quota.
+    const access = await enforceApiAccess(req, base44, body);
+    if (!access.ok) return refused(access);
+
     const inputType = body.inputType;
     const rawContent = (body.content || '').trim();
     // Pasted mail often arrives percent-encoded ("%20", "%0A"). Markup and

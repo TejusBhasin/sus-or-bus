@@ -31,6 +31,7 @@ const CacGame = lazy(() => import('@/pages/CacGame'));
 const History = lazy(() => import('@/pages/History'));
 const Dashboard = lazy(() => import('@/pages/Dashboard'));
 const Admin = lazy(() => import('@/pages/Admin'));
+const DeveloperDocs = lazy(() => import('@/pages/DeveloperDocs'));
 import { LanguageProvider } from '@/lib/i18n';
 import { ThemeProvider } from '@/lib/theme';
 
@@ -87,6 +88,7 @@ const AnimatedRoutes = () => {
             <Route path="/settings" element={<Settings />} />
             <Route path="/FAQ" element={<Faq />} />
             <Route path="/extension" element={<Extension />} />
+            <Route path="/developers" element={<DeveloperDocs />} />
             <Route path="/quicklinks" element={<QuickLinks />} />
             <Route path="/quicklinks/play" element={<CacGame />} />
             <Route path="/caclinks" element={<Navigate to="/quicklinks" replace />} />

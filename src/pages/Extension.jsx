@@ -1,5 +1,6 @@
 import React from 'react';
-import { Chrome, Download, MousePointerClick, Zap, ListChecks, CheckCircle2, Puzzle, ShieldAlert, Maximize2, ShieldCheck, Compass, Smartphone, ArrowDown, History } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Chrome, Download, MousePointerClick, Zap, ListChecks, CheckCircle2, Puzzle, ShieldAlert, Maximize2, ShieldCheck, Compass, Smartphone, ArrowDown, History, Code2, ArrowRight } from 'lucide-react';
 import TopNav from '@/components/susbus/TopNav';
 import Footer from '@/components/susbus/Footer';
 
@@ -243,6 +244,25 @@ export default function Extension() {
               Download on the App Store
             </a>
           </div>
+        </section>
+
+        {/* Developer docs */}
+        <section className="mt-12">
+          <Link
+            to="/developers"
+            className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-card/60 backdrop-blur p-5 transition-colors hover:bg-card"
+          >
+            <div className="flex items-center gap-3">
+              <Code2 className="w-5 h-5 text-muted-foreground" />
+              <div>
+                <p className="text-sm font-medium text-foreground">Developer docs &amp; webhooks</p>
+                <p className="text-xs text-muted-foreground">
+                  A yeskey gets you 1000 site, text and email checks a month.
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 shrink-0 text-muted-foreground" />
+          </Link>
         </section>
 
         <Footer />

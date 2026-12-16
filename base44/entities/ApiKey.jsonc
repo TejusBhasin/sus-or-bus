@@ -1,0 +1,63 @@
+{
+  "name": "ApiKey",
+  "type": "object",
+  "properties": {
+    "email": {
+      "type": "string",
+      "description": "Email the developer signed up with. One yeskey per email."
+    },
+    "yeskey": {
+      "type": "string",
+      "description": "The 5000-character alphanumeric key the developer uses to call the public API"
+    },
+    "active": {
+      "type": "boolean",
+      "default": true,
+      "description": "Set to false to revoke the key without deleting its usage record"
+    },
+    "checks_used": {
+      "type": "number",
+      "default": 0,
+      "description": "Checks used in the current billing month"
+    },
+    "period": {
+      "type": "string",
+      "description": "Month the counter belongs to, as YYYY-MM"
+    },
+    "last_used": {
+      "type": "string",
+      "description": "ISO timestamp of the most recent API check"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional note about this key, up to 1000 characters"
+    }
+  },
+  "required": [
+    "email",
+    "yeskey"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

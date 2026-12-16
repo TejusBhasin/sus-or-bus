@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { enforceApiAccess, refused } from '../../shared/apiGate.ts';
 
 // Safer alternatives for a SUS-flagged site.
 //
@@ -205,6 +206,10 @@ export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
     const body = await req.json().catch(() => ({}));
+    // App-only: this is a feature of the app's own report page, not part of the
+    // public API, so a yeskey does not open it.
+    const access = await enforceApiAccess(req, base44, body, { count: false, keysAllowed: false });
+    if (!access.ok) return refused(access);
     const url = typeof body?.url === 'string' ? body.url.trim() : '';
     if (!url || url.length > 500) {
       return Response.json({ error: 'A website URL is required' }, { status: 400 });

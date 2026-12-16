@@ -26,6 +26,7 @@ export default function Footer() {
             Cookie settings
           </button>
           <Link to="/extension" className={linkClass}>Extension</Link>
+          <Link to="/developers" className={linkClass}>Developers</Link>
           <a
             href="https://apps.apple.com/nz/app/sus-or-bus/id6808757038"
             target="_blank"
