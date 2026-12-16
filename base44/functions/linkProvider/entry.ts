@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
-import { findAccountByToken, findAccountByIdentity } from '../../shared/accountAuth.ts';
+import { findAccountByToken, findAccountByIdentity, isBlockedEmail } from '../../shared/accountAuth.ts';
 
 // Connects one more sign-in provider (Google / Microsoft / Apple) to the
 // already-signed-in Sus or Bus account, so the user can sign in with any of
@@ -21,6 +21,9 @@ export default async function(req) {
     if (!account) return Response.json({ error: 'Session expired — sign in again' }, { status: 401 });
 
     const email = String(user.email).trim().toLowerCase();
+    if (isBlockedEmail(email)) {
+      return Response.json({ error: 'This address cannot be used on Sus or Bus' }, { status: 403 });
+    }
 
     // The identity must not belong to a different account.
     if (email !== account.email) {
