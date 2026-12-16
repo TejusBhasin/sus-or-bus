@@ -123,6 +123,41 @@ export function isProhibitedHostname(hostname) {
   return false;
 }
 
+const DOH_ENDPOINTS = [
+  (host) => `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=A`,
+  (host) => `https://dns.google/resolve?name=${encodeURIComponent(host)}&type=A`
+];
+
+/**
+ * Asks two independent public resolvers over HTTPS. Returns the addresses, an
+ * empty array when the name genuinely has no record, or null when no resolver
+ * could be reached at all (so the caller never reports a dead name by accident).
+ */
+async function resolveOverHttps(hostname) {
+  let answered = false;
+  for (const build of DOH_ENDPOINTS) {
+    try {
+      const res = await fetch(build(hostname), {
+        headers: { Accept: "application/dns-json" },
+        signal: AbortSignal.timeout(5000)
+      });
+      if (!res.ok) continue;
+      const body = await res.json();
+      if (!body || typeof body.Status !== "number") continue;
+      answered = true;
+      const answers = Array.isArray(body.Answer) ? body.Answer : [];
+      const records = answers
+        .filter((a) => a && (a.type === 1 || a.type === 28))
+        .map((a) => ({ address: String(a.data || "").trim(), family: a.type === 1 ? 4 : 6 }))
+        .filter((r) => net.isIP(r.address));
+      if (records.length) return records;
+    } catch {
+      // Try the next resolver.
+    }
+  }
+  return answered ? [] : null;
+}
+
 /**
  * Resolves a hostname via DNS and enforces SSRF boundaries on all returned addresses.
  * If any returned address is private/reserved, rejects the entire resolution.
@@ -146,7 +181,17 @@ export async function resolveAndValidate(hostname, customLookup = null) {
   try {
     records = await lookupFn(hostname, { all: true, verbatim: true });
   } catch (err) {
-    throw new DnsSecurityError(`DNS lookup failed for '${hostname}': ${err.message}`, "DNS_LOOKUP_FAILED");
+    // A resolver that is filtered, rate limited or briefly unreachable must not
+    // turn a live site into "this address does not exist", so the name is asked
+    // again over DNS-over-HTTPS before any conclusion is drawn.
+    const fallback = customLookup ? null : await resolveOverHttps(hostname);
+    if (fallback === null) {
+      throw new DnsSecurityError(`DNS lookup failed for '${hostname}': ${err.message}`, "DNS_LOOKUP_FAILED");
+    }
+    if (!fallback.length) {
+      throw new DnsSecurityError(`No DNS records found for '${hostname}'.`, "DNS_NO_RECORDS");
+    }
+    records = fallback;
   }
 
   if (!records || records.length === 0) {

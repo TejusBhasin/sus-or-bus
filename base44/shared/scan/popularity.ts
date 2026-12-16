@@ -15,6 +15,29 @@ import { registrableDomain } from "./registry.ts";
 const TTL_MS = 6 * 60 * 60 * 1000;
 const cache = new Map();
 
+// Tranco throttles bursts, so lookups are queued one at a time and a refusal is
+// retried once after a short pause. A throttled lookup adds nothing either way,
+// but a burst that always fails would silently remove the popularity signal.
+let queue = Promise.resolve();
+const SPACING_MS = 150;
+
+async function requestRank(domain) {
+  const url = `https://tranco-list.eu/api/ranks/domain/${encodeURIComponent(domain)}`;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const res = await fetch(url, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(6000)
+    });
+    if (res.status === 429 && attempt === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      continue;
+    }
+    if (!res.ok) return { status: res.status };
+    return { body: await res.json() };
+  }
+  return { status: 429 };
+}
+
 export async function lookupPopularity(hostname) {
   const domain = registrableDomain(hostname);
   if (!domain || !domain.includes(".")) return { status: "skipped" };
@@ -22,31 +45,30 @@ export async function lookupPopularity(hostname) {
   const hit = cache.get(domain);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
 
-  let value;
-  try {
-    const res = await fetch(
-      `https://tranco-list.eu/api/ranks/domain/${encodeURIComponent(domain)}`,
-      { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(6000) }
-    );
-    if (res.ok) {
-      const body = await res.json();
-      const latest = Array.isArray(body?.ranks) ? body.ranks[0] : null;
-      const rank = Number(latest?.rank);
-      value = rank > 0
-        ? { status: "ranked", domain, rank, asOf: latest?.date || "", list: "Tranco" }
-        : { status: "not ranked", domain };
-      cache.set(domain, { at: Date.now(), value });
-      console.log("popularity:", domain, value.status, value.rank || "");
-    } else {
-      // Not cached: a rate-limited lookup should be retried by the next scan.
-      value = { status: "unavailable", domain };
-      console.log("popularity:", domain, "HTTP", res.status);
+  const task = queue.then(async () => {
+    await new Promise((resolve) => setTimeout(resolve, SPACING_MS));
+    try {
+      const result = await requestRank(domain);
+      if (result.body) {
+        const latest = Array.isArray(result.body?.ranks) ? result.body.ranks[0] : null;
+        const rank = Number(latest?.rank);
+        const value = rank > 0
+          ? { status: "ranked", domain, rank, asOf: latest?.date || "", list: "Tranco" }
+          : { status: "not ranked", domain };
+        cache.set(domain, { at: Date.now(), value });
+        console.log("popularity:", domain, value.status, value.rank || "");
+        return value;
+      }
+      console.log("popularity:", domain, "HTTP", result.status);
+      return { status: "unavailable", domain };
+    } catch (error) {
+      console.log("popularity failed:", domain, String(error && error.message));
+      return { status: "unavailable", domain };
     }
-  } catch (error) {
-    value = { status: "unavailable", domain };
-    console.log("popularity failed:", domain, String(error && error.message));
-  }
-  return value;
+  });
+
+  queue = task.then(() => undefined, () => undefined);
+  return task;
 }
 
 // The score floor a ranking earns: tiered, bounded, and only for domains that

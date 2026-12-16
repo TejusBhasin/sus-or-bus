@@ -20,6 +20,8 @@ import { matchSusKeywords, formatSusMatches } from "./susKeywords.ts";
 import { generateAiSynthesis } from "./synthesizer.ts";
 import { gatherTrustSignals, trustFindings, trustCoverage, trustSummary } from "./trust.ts";
 import { lookupPopularity, popularityFindings, reputationFloor } from "./popularity.ts";
+import { scrapePage, truncateText } from "./scrape.ts";
+import { analyzeLogic } from "./logic.ts";
 import { metadata, findings as kbFindings, renderTemplate } from "./knowledge/index.ts";
 
 export const SOURCE_LIMIT = 20_000;
@@ -137,6 +139,8 @@ function buildLimitedScan(page, wall, targetHost, trust, popularity) {
     chain: page.chain || [],
     headers: pickSecurityHeaders(page.headers),
     source: "",
+    logic: null,
+    scraped: { title: "", description: "", text: "", wordCount: 0, headings: [], html: "" },
     coverage: {
       staticHtml: "blocked",
       securityHeaders: "blocked",
@@ -186,8 +190,8 @@ export async function runFullScan(targetInput, options = {}) {
   // site that blocks the scanner still gets them.
   const httpsWorked = page.url.startsWith("https:") && page.status > 0;
   const [trust, popularity] = await Promise.all([
-    gatherTrustSignals(targetHost, page.url),
-    lookupPopularity(targetHost)
+    options.skipTrust ? Promise.resolve(null) : gatherTrustSignals(targetHost, page.url),
+    options.skipPopularity ? Promise.resolve(null) : lookupPopularity(targetHost)
   ]);
 
   if (wall.blocked) {
@@ -202,10 +206,29 @@ export async function runFullScan(targetInput, options = {}) {
 
   // Layer E: Policy & Privacy Analysis
   const policyLinks = extractPolicyLinks(page.html, page.url);
-  const { policies, termsFindings } = await inspectPolicies(policyLinks, staticResult.trackers);
+  const { policies, termsFindings } = options.skipPolicies
+    ? { policies: [], termsFindings: [] }
+    : await inspectPolicies(policyLinks, staticResult.trackers);
 
   // Layer D: Isolated Browser Analysis (if available/configured)
-  const browserResult = await runBrowserAnalysis(page.url, options);
+  const browserResult = options.skipBrowser
+    ? { status: "skipped", completed: false }
+    : await runBrowserAnalysis(page.url, options);
+
+  // Layer J: Logic consistency. Runs before scoring so a contradiction it finds
+  // counts toward the verdict like any other piece of evidence.
+  const scraped = scrapePage(page.html, page.url);
+  const logic = analyzeLogic({
+    host: targetHost,
+    url: page.url,
+    text: scraped.text,
+    forms: staticResult.forms || [],
+    policies,
+    links: scraped.links || [],
+    trust,
+    popularity,
+    httpsWorked
+  });
 
   // Layer F: Consolidate & Deduplicate Findings
   const allFindings = [
@@ -213,7 +236,8 @@ export async function runFullScan(targetInput, options = {}) {
     ...headerFindings,
     ...termsFindings,
     ...trustFindings(trust, httpsWorked),
-    ...popularityFindings(popularity)
+    ...popularityFindings(popularity),
+    ...logic.findings
   ];
 
   // A name is chosen on purpose: bait wording in the address ("free-iphone",
@@ -275,7 +299,15 @@ export async function runFullScan(targetInput, options = {}) {
     }
   }
 
-  const deduplicatedFindings = normalizeAndDeduplicateFindings(allFindings);
+  // An impersonation finding says the domain is not the brand's. Independent
+  // popularity data settles that question: a domain inside the top 100,000 is
+  // the established owner, and a lookalike is never ranked.
+  let consolidated = allFindings;
+  if (popularity && popularity.status === "ranked" && popularity.rank <= 100000) {
+    consolidated = allFindings.filter((f) => f && f.id !== "REP_BRAND_IMPERSONATION");
+  }
+
+  const deduplicatedFindings = normalizeAndDeduplicateFindings(consolidated);
   const { score, verdict, verdictDetails, counts, vectors } = calculateRiskScore(deduplicatedFindings, {
     trackers: staticResult.trackers,
     scoreFloor: reputationFloor(popularity)
@@ -344,6 +376,15 @@ export async function runFullScan(targetInput, options = {}) {
     headers: secHeaders,
     source: page.html.slice(0, SOURCE_LIMIT),
     trust: trustSummary(trust, httpsWorked),
+    logic,
+    scraped: {
+      title: scraped.title,
+      description: scraped.description,
+      text: truncateText(scraped.text, 12_000),
+      wordCount: scraped.wordCount,
+      headings: scraped.headings,
+      html: page.html.slice(0, SOURCE_LIMIT)
+    },
 
     // Enriched modern schema fields
     coverage,

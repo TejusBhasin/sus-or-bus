@@ -5,10 +5,56 @@ import { classifyThirdParty } from "./trackers.ts";
 import { evaluateObservationRules } from "./engine.ts";
 import { phishing, findings, renderTemplate } from "./knowledge/index.ts";
 import { matchSusKeywords, hasStrongScamPhrase } from "./susKeywords.ts";
+import { registrableDomain } from "./registry.ts";
 
 const findingMap = new Map();
 for (const f of findings.findings) {
   findingMap.set(f.id, f);
+}
+
+// Domains a brand actually operates. A brand fragment inside one of its own
+// domains ("googlemail.com", "google-analytics.com") is the company itself,
+// not a borrowed name, so those are never reported as impersonation.
+const BRAND_OWNED = {
+  google: ["google.com", "googlemail.com", "gmail.com", "googleapis.com", "google-analytics.com", "googlecommerce.com", "googletagmanager.com", "googlesyndication.com", "googleadservices.com", "googleusercontent.com", "gstatic.com", "youtube.com", "youtu.be", "doubleclick.net", "ggpht.com", "ytimg.com", "blogger.com", "android.com", "chrome.com", "google.org", "recaptcha.net", "1e100.net", "google.co.uk", "google.de", "google.fr", "google.ca", "google.com.au", "google.co.jp", "google.com.br", "google.es", "google.it", "google.nl", "google.co.in"],
+  microsoft: ["microsoft.com", "microsoftonline.com", "live.com", "outlook.com", "hotmail.com", "msn.com", "bing.com", "office.com", "office365.com", "windows.com", "skype.com", "skypeassets.com", "xbox.com", "azure.com", "sharepoint.com", "onedrive.com", "msftncsi.com", "msftconnecttest.com", "microsoft.co.uk", "microsoft.de", "microsoft.fr", "microsoft.ca", "microsoft.com.au", "microsoft.co.jp"],
+  apple: ["apple.com", "icloud.com", "me.com", "itunes.com", "mzstatic.com", "cdn-apple.com", "appstore.com", "apple.co", "beats.com", "shazam.com"],
+  paypal: ["paypal.com", "paypal.me", "paypalobjects.com", "paypal-community.com", "paypal.co.uk", "paypal.de", "paypal.fr", "paypal.ca", "paypal.com.au", "venmo.com", "braintreegateway.com"],
+  amazon: ["amazon.com", "amazon.co.uk", "amazon.de", "amazon.fr", "amazon.ca", "amazon.com.au", "amazon.co.jp", "amazon.in", "amazon.es", "amazon.it", "amazon.nl", "amazon.com.br", "amazon.com.mx", "amazon.cn", "amazon.sg", "amazon.ae", "amazon.sa", "amazon.se", "amazon.pl", "amazon.com.tr", "amazon.co.za", "amazonaws.com", "media-amazon.com", "primevideo.com", "audible.com", "twitch.tv", "zappos.com", "wholefoodsmarket.com", "amzn.to"],
+  netflix: ["netflix.com", "netflix.net", "nflxext.com", "nflximg.com", "nflxvideo.net", "netflix.co.uk", "netflix.de", "netflix.fr", "netflix.ca", "netflix.com.au", "netflix.co.jp", "netflix.com.br", "netflix.es", "netflix.it", "netflix.nl", "netflix.co.in"],
+  chase: ["chase.com", "jpmorgan.com", "jpmorganchase.com", "chase.co.uk", "jpmorgan.co.uk"],
+  bankofamerica: ["bankofamerica.com", "bofa.com", "ml.com"],
+  wellsfargo: ["wellsfargo.com", "wf.com", "wellsfargoadvisors.com"],
+  facebook: ["facebook.com", "fb.com", "fb.me", "fbcdn.net", "facebook.net", "messenger.com", "meta.com", "instagram.com", "whatsapp.com", "whatsapp.net", "oculus.com", "fbsbx.com", "facebookmail.com"],
+  instagram: ["instagram.com", "cdninstagram.com", "ig.me", "facebook.com", "fbcdn.net"],
+  coinbase: ["coinbase.com", "coinbase.co.uk", "coinbase.de", "coinbasepro.com", "cbhq.net"],
+  binance: ["binance.com", "binance.us", "binance.cloud", "bnbstatic.com", "binance.org"],
+  metamask: ["metamask.io", "metamask.com", "consensys.net", "consensys.io"],
+  dhl: ["dhl.com", "dhl.de", "dhl.co.uk", "dhl.fr", "dhl.nl", "dhl.it", "dhl.es", "dhl.com.au", "dhl.ca", "dpdhl.com", "dhlparcel.com", "dhlexpress.com", "dhlglobalmail.com"],
+  fedex: ["fedex.com", "fedex.co.uk", "fedex.ca", "fedex.com.au", "fedex.de", "fedex.fr", "fedex.nl", "fedex.it", "fedex.es", "fedex.com.mx", "fedex.com.br", "fedex.co.jp", "fedex.com.cn", "fedex.com.sg", "fedex.com.hk", "fedex.co.in", "fedex.ae", "fedex.co.za"],
+  usps: ["usps.com", "usps.gov", "usps.org", "uspsdelivers.com", "uspsholdmail.com", "uspsmail.com"]
+};
+
+// Sign-in services a page may legitimately hand a password to.
+const FEDERATION_HOSTS = ["okta.com", "oktapreview.com", "auth0.com", "onelogin.com", "pingidentity.com", "salesforce.com", "duosecurity.com", "login.gov", "microsoftonline.com", "google.com", "apple.com"];
+
+function sharesBrand(a, b) {
+  const ra = registrableDomain(a);
+  const rb = registrableDomain(b);
+  if (!ra || !rb) return false;
+  if (ra === rb) return true;
+  if (phishing.brands.some((brand) => ra.includes(brand) && rb.includes(brand))) return true;
+  // A password handed to the parent brand's own domain ("dyndns.com" to
+  // "dyn.com") stays with the same operator rather than going to a third party.
+  const sourceLabel = ra.split(".")[0];
+  const destinationLabel = rb.split(".")[0];
+  return destinationLabel.length >= 3 && sourceLabel.startsWith(destinationLabel);
+}
+
+function isFederatedLogin(host, destinationHost) {
+  if (sharesBrand(host, destinationHost)) return true;
+  const dest = String(destinationHost || "").toLowerCase();
+  return FEDERATION_HOSTS.some((known) => dest === known || dest.endsWith("." + known));
 }
 
 /**
@@ -143,8 +189,12 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
       if (action) {
         try {
           destinationUrl = new URL(action, finalUrl || "https://" + targetHost);
+          // A password box that hands off to the same brand's sign-in service,
+          // or to a known identity provider, is ordinary federation rather than
+          // a credential leaving the organization.
           isCrossOrigin = destinationUrl.hostname.toLowerCase() !== targetHost.toLowerCase() &&
-            !destinationUrl.hostname.toLowerCase().endsWith("." + targetHost.toLowerCase());
+            !destinationUrl.hostname.toLowerCase().endsWith("." + targetHost.toLowerCase()) &&
+            !isFederatedLogin(targetHost, destinationUrl.hostname);
           isInsecure = destinationUrl.protocol === "http:";
         } catch {}
       }
@@ -192,6 +242,15 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
     if (!matchedScamPhrases.includes(phrase)) matchedScamPhrases.push(phrase);
   }
 
+  // A challenge or login interstitial carries too few words to judge tone by,
+  // so there only wording in the address itself still counts.
+  if (text.trim().length < 200) {
+    const address = String(finalUrl || "").toLowerCase();
+    for (let i = matchedScamPhrases.length - 1; i >= 0; i--) {
+      if (!address.includes(matchedScamPhrases[i])) matchedScamPhrases.splice(i, 1);
+    }
+  }
+
   // Domain structure & brand impersonation check
   const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(targetHost);
   const freeTld = phishing.freeTlds.some(tld => targetHost.endsWith("." + tld));
@@ -205,8 +264,10 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
   const hostLabels = targetHost.split(".");
   let brandMatched = null;
   let hasBrandImpersonation = false;
+  const ownDomain = registrableDomain(targetHost);
   for (const b of phishing.brands) {
     if (!targetHost.includes(b)) continue;
+    if ((BRAND_OWNED[b] || []).includes(ownDomain)) continue;
     const at = hostLabels.indexOf(b);
     if (at === -1) {
       brandMatched = b;
@@ -234,7 +295,15 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
   const strongScamPhrase = hasStrongScamPhrase(matchedScamPhrases);
   const deceptionContext =
     hasBrandImpersonation || Boolean(insecureForm) || hasUnusualDomainStructure || hasScriptObfuscation;
-  const scamIsDeception = strongScamPhrase || (matchedScamPhrases.length > 0 && deceptionContext);
+  // Wording alone is thin evidence on a page: shops and news sites carry the
+  // same phrases inside their ads. A page is rated for scam wording only when
+  // that wording sits beside a real deception technique, or when the page is
+  // short enough to be a lure and says something decisive.
+  const pageTextLength = text.trim().length;
+  const lureShaped = pageTextLength > 0 && pageTextLength < 1200;
+  const scamIsDeception =
+    (matchedScamPhrases.length > 0 && deceptionContext) ||
+    (strongScamPhrase && (lureShaped || matchedScamPhrases.length >= 2));
 
   // Build normalized observations object for the Rule Engine
   const observations = {

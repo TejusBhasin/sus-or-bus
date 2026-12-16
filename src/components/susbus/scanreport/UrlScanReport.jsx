@@ -1,6 +1,7 @@
 import React from 'react';
 import ScanHeader from './ScanHeader';
 import RiskVectors from './RiskVectors';
+import LogicCard from './LogicCard';
 import CountBoxes from './CountBoxes';
 import KeyObservations from './KeyObservations';
 import FindingCard from './FindingCard';
@@ -76,6 +77,7 @@ export default function UrlScanReport({ report, onCopy }) {
       <p className="mt-6 text-sm text-muted-foreground leading-relaxed">{report.summary}</p>
 
       <div className="mt-5"><RiskVectors vectors={scan.vectors} confidence={scan.confidence} /></div>
+      <div className="mt-5"><LogicCard logic={scan.logic} /></div>
       <div className="mt-5"><CountBoxes counts={scan.counts} score={report.score} /></div>
       <div className="mt-5"><KeyObservations observations={scan.observations} actions={scan.actions} /></div>
 
@@ -97,17 +99,6 @@ export default function UrlScanReport({ report, onCopy }) {
         </div>
         <p className="mt-2 text-sm text-sky-600 dark:text-sky-400">{scan.policyNote}</p>
       </Section>
-
-      {report.source_code && (
-        <Section title="Source code">
-          <details className="rounded-lg border border-border bg-card">
-            <summary className="cursor-pointer px-4 py-3 text-lg font-semibold">Show fetched HTML</summary>
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all border-t border-border p-4 text-xs font-mono text-muted-foreground">
-              {report.source_code}
-            </pre>
-          </details>
-        </Section>
-      )}
 
       <Section title="The breakdown">
         <div className="space-y-3">

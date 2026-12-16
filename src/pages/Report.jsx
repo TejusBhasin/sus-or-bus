@@ -13,6 +13,7 @@ import ScoreGauge from '@/components/susbus/ScoreGauge';
 import VerdictDisplay from '@/components/susbus/VerdictDisplay';
 import PointCard from '@/components/susbus/PointCard';
 import SourceCodeViewer from '@/components/susbus/SourceCodeViewer';
+import ScrapedContent from '@/components/susbus/scanreport/ScrapedContent';
 import TermsPrivacyCard from '@/components/susbus/TermsPrivacyCard';
 import AlternativesCard from '@/components/susbus/AlternativesCard';
 import LanguageSwitcher from '@/components/susbus/LanguageSwitcher';
@@ -342,10 +343,10 @@ export default function Report() {
           </div>
         )}
 
-        {/* Source code (URL) */}
-        {report.input_type === 'url' && report.url && report.source_code && (
+        {/* What was actually read from the page */}
+        {report.input_type === 'url' && (report.scan?.scraped || report.source_code) && (
           <div className="mb-6">
-            <SourceCodeViewer code={report.source_code} />
+            <ScrapedContent scraped={report.scan?.scraped} fallbackHtml={report.source_code} url={report.url} />
           </div>
         )}
 

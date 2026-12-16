@@ -356,6 +356,8 @@ export default async function(req) {
             sandbox: !!f.sandbox
           })),
           trust: scan.trust || null,
+          logic: scan.logic || null,
+          scraped: scan.scraped || null,
           findings: scan.findings.map((f) => ({
             title: f.title,
             simpleTitle: f.simpleTitle || '',
