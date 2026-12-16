@@ -81,6 +81,77 @@ export function isAppCaller(req: Request): boolean {
   return false;
 }
 
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+async function findKeyAccount(base44: any, record: any) {
+  if (record.account_id) {
+    try {
+      const account = await base44.asServiceRole.entities.ExtensionAccount.get(record.account_id);
+      if (account) return account;
+    } catch {
+      // deleted, or never there: fall through to the email lookup
+    }
+  }
+  if (!record.email) return null;
+  const found = await base44.asServiceRole.entities.ExtensionAccount.filter(
+    { email: String(record.email).toLowerCase() },
+    '-created_date',
+    1
+  );
+  const rows = Array.isArray(found) ? found : [];
+  return rows[0] || null;
+}
+
+function invalidatedMessage(record: any) {
+  if (record.invalidated_reason === 'google_removed') {
+    return 'This yeskey was invalidated because Google is no longer connected to its account.';
+  }
+  if (record.invalidated_reason === 'account_deleted') {
+    return 'This yeskey was invalidated because its account was deleted.';
+  }
+  return 'That yeskey has been turned off.';
+}
+
+// A yeskey only lives as long as the account behind it, and only while that
+// account has Google connected: a deleted account leaves the key inactive for
+// 30 days and then invalidates it, and removing Google invalidates it at once.
+async function accountStanding(base44: any, record: any): Promise<{ ok: boolean; error?: string }> {
+  const now = new Date();
+  const save = (patch: any) =>
+    base44.asServiceRole.entities.ApiKey.update(record.id, patch).catch(() => {});
+  const account = await findKeyAccount(base44, record);
+
+  if (!account) {
+    const since = Date.parse(String(record.inactive_since || ''));
+    if (!Number.isFinite(since)) {
+      await save({ inactive_since: now.toISOString() });
+      return {
+        ok: false,
+        error: 'The account behind this yeskey no longer exists. The key stays inactive for 30 days, then it is invalidated.'
+      };
+    }
+    if (now.getTime() - since > THIRTY_DAYS_MS) {
+      await save({ active: false, invalidated_at: now.toISOString(), invalidated_reason: 'account_deleted' });
+      return { ok: false, error: 'This yeskey was invalidated because its account was deleted more than 30 days ago.' };
+    }
+    return {
+      ok: false,
+      error: 'This yeskey is inactive because its account was deleted. It is invalidated 30 days after the deletion.'
+    };
+  }
+
+  // The account came back (for example a deletion that was undone).
+  if (record.inactive_since) await save({ inactive_since: '' });
+
+  const hasGoogle = (account.linked_identities || []).some((i: any) => i && i.provider === 'google');
+  if (!hasGoogle) {
+    await save({ active: false, invalidated_at: now.toISOString(), invalidated_reason: 'google_removed' });
+    return { ok: false, error: 'This yeskey was invalidated because Google is no longer connected to its account.' };
+  }
+
+  return { ok: true };
+}
+
 export type ApiAccess = {
   ok: boolean;
   status?: number;
@@ -111,11 +182,13 @@ export async function enforceApiAccess(
     const found = await base44.asServiceRole.entities.ApiKey.filter({ yeskey }, '-created_date', 1);
     const record = Array.isArray(found) ? found[0] : null;
     if (!record) {
-      return { ok: false, status: 403, error: 'That yeskey is not valid. Check it, or sign up for a new one in the developer docs.' };
+      return { ok: false, status: 403, error: 'That yeskey is not valid. Check it, or create a new one in the developer docs.' };
     }
     if (record.active === false) {
-      return { ok: false, status: 403, error: 'That yeskey has been turned off.' };
+      return { ok: false, status: 403, error: invalidatedMessage(record) };
     }
+    const standing = await accountStanding(base44, record);
+    if (!standing.ok) return { ok: false, status: 403, error: standing.error };
     const period = currentPeriod();
     let used = record.period === period ? Number(record.checks_used || 0) : 0;
     if (used >= MONTHLY_LIMIT) {
@@ -146,7 +219,7 @@ export async function enforceApiAccess(
   return {
     ok: false,
     status: 401,
-    error: 'A yeskey is required. Sign up for a free key (1000 checks a month) in the developer docs.'
+    error: 'A yeskey is required. Create a free key (1000 checks a month) in the developer docs.'
   };
 }
 

@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
-import { makeToken, hashPassword, issueRecoveryCode, findAccountByIdentity, sanitizeList } from '../../shared/accountAuth.ts';
+import { makeToken, hashPassword, issueRecoveryCode, findAccountByIdentity, sanitizeList, isBlockedEmail } from '../../shared/accountAuth.ts';
 
 // Reads the platform user behind a request. A signed-out or rejected session
 // returns null instead of throwing, and the browser can hand over the session
@@ -38,6 +38,9 @@ export default async function(req) {
     const provider = ['google', 'microsoft', 'apple'].includes(body.provider) ? String(body.provider) : 'provider';
 
     const email = String(user.email).trim().toLowerCase();
+    if (isBlockedEmail(email)) {
+      return Response.json({ error: 'This address cannot be used on Sus or Bus' }, { status: 403 });
+    }
     const existing = await findAccountByIdentity(base44, email);
 
     if (existing) {

@@ -10,6 +10,8 @@ import ScrollToTop from './components/ScrollToTop';
 import TabBar from './components/susbus/TabBar';
 import CookieConsent from './components/susbus/CookieConsent';
 import AccountSync from './components/AccountSync';
+import AnnouncementPopup from './components/susbus/AnnouncementPopup';
+import HiddenAiNotice from './components/HiddenAiNotice';
 // Loaded up front so tapping Settings or a sign-in button opens instantly
 import Settings from '@/pages/Settings';
 import Login from '@/pages/Login';
@@ -30,7 +32,6 @@ const QuickLinks = lazy(() => import('@/pages/QuickLinks'));
 const CacGame = lazy(() => import('@/pages/CacGame'));
 const History = lazy(() => import('@/pages/History'));
 const Dashboard = lazy(() => import('@/pages/Dashboard'));
-const Admin = lazy(() => import('@/pages/Admin'));
 const DeveloperDocs = lazy(() => import('@/pages/DeveloperDocs'));
 import { LanguageProvider } from '@/lib/i18n';
 import { ThemeProvider } from '@/lib/theme';
@@ -96,7 +97,6 @@ const AnimatedRoutes = () => {
             <Route path="/history" element={<History />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/account" element={<Account />} />
-            <Route path="/admin" element={<Admin />} />
             <Route path="/" element={<Home />} />
             <Route path="/report/:id" element={<Report />} />
             <Route path="*" element={<PageNotFound />} />
@@ -115,7 +115,6 @@ function App() {
       import('./pages/CacGame');
       import('./pages/History');
       import('./pages/Dashboard');
-      import('./pages/Admin');
     };
     if ('requestIdleCallback' in window) {
       const id = window.requestIdleCallback(prefetch, { timeout: 3000 });
@@ -132,7 +131,9 @@ function App() {
       <QueryClientProvider client={queryClientInstance}>
         <Router>
           <ScrollToTop />
+          <HiddenAiNotice />
           <AuthenticatedApp />
+          <AnnouncementPopup />
           <CookieConsent />
         </Router>
         <Toaster />

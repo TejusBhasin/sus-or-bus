@@ -21,7 +21,24 @@
     },
     "announcement": {
       "type": "string",
-      "description": "Short note shown at the top of the extension popup until the user dismisses it or the end date passes"
+      "description": "The announcement text. It pops up on the surfaces chosen below until the end date passes or the visitor dismisses it."
+    },
+    "announcement_target": {
+      "type": "string",
+      "enum": [
+        "app",
+        "website",
+        "extension",
+        "all"
+      ],
+      "enumColors": [
+        "blue",
+        "green",
+        "purple",
+        "gray"
+      ],
+      "default": "all",
+      "description": "Where the announcement pops up: app = the installed app, website = susorbus.com in a browser (both show on the site), extension = the browser extension popup, all = every surface"
     },
     "announcement_expires": {
       "type": "string",

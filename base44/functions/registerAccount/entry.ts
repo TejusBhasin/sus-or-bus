@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
-import { isEmail, makeSalt, makeToken, hashPassword, issueRecoveryCode, findAccountByEmail } from '../../shared/accountAuth.ts';
+import { isEmail, isBlockedEmail, makeSalt, makeToken, hashPassword, issueRecoveryCode, findAccountByEmail } from '../../shared/accountAuth.ts';
 
 export default async function(req) {
   try {
@@ -9,6 +9,7 @@ export default async function(req) {
     const password = String(body.password || '');
 
     if (!isEmail(email)) return Response.json({ error: 'Please enter a valid email address' }, { status: 400 });
+    if (isBlockedEmail(email)) return Response.json({ error: 'This address cannot be used on Sus or Bus' }, { status: 403 });
     if (password.length < 8) return Response.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
 
     const existing = await findAccountByEmail(base44, email);

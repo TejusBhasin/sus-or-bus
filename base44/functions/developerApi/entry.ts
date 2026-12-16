@@ -8,22 +8,27 @@ import {
   MONTHLY_LIMIT,
   YESKEY_LENGTH
 } from '../../shared/apiGate.ts';
+import { findAccountByToken, isBlockedEmail } from '../../shared/accountAuth.ts';
 
 // The public Sus or Bus API.
 //
 //   POST /functions/developerApi
-//   { "action": "signup", "email": "you@example.com" }   -> your yeskey
-//   { "action": "usage",  "yeskey": "..." }              -> checks left this month
-//   { "action": "scan",   "yeskey": "...", "type": "url" | "text" | "email", "content": "..." }
+//   { "action": "status",     "token": "..." }   -> whether the signed-in account has a key
+//   { "action": "create",     "token": "..." }   -> a new yeskey, shown this once
+//   { "action": "regenerate", "token": "..." }   -> a replacement yeskey, shown this once
+//   { "action": "usage",      "yeskey": "..." }  -> checks left this month
+//   { "action": "scan",       "yeskey": "...", "type": "url" | "text" | "email", "content": "..." }
 //
-// One key per email, 1000 checks a calendar month. The scan itself is the app's
-// own deterministic engine: this endpoint validates the key and then calls
-// analyzeContent with it, so there is exactly one scan pipeline and one quota
-// counter (analyzeContent's gate counts the check).
+// A yeskey belongs to a Sus or Bus account, never to a bare email: the account
+// must exist and must have Google connected (created with Google, or Google
+// linked to it later). The key is shown once, when it is made; after that the
+// owner regenerates it instead of signing up again. 1000 checks a calendar
+// month. The scan itself is the app's own deterministic engine: this endpoint
+// validates the key and then calls analyzeContent with it, so there is exactly
+// one scan pipeline and one quota counter (analyzeContent's gate counts it).
 
 const SCAN_ENDPOINT = 'https://susbus.base44.app/functions/analyzeContent';
 const PUBLIC_TYPES = ['url', 'text', 'email'];
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const MAX_CONTENT_CHARS = 60000;
 
 function plan(record) {
@@ -37,31 +42,75 @@ function plan(record) {
   };
 }
 
-async function signup(base44, body) {
-  const email = String(body.email || '').trim().toLowerCase();
-  if (!EMAIL_RE.test(email) || email.length > 200) {
-    return Response.json({ error: 'A valid email address is required' }, { status: 400 });
-  }
+function accountEmail(account) {
+  return String((account && account.email) || '').trim().toLowerCase();
+}
 
-  const found = await base44.asServiceRole.entities.ApiKey.filter({ email }, '-created_date', 1);
-  const existing = Array.isArray(found) ? found[0] : null;
+function hasGoogle(account) {
+  return ((account && account.linked_identities) || []).some((i) => i && i.provider === 'google');
+}
+
+async function findKey(base44, account) {
+  const byId = await base44.asServiceRole.entities.ApiKey.filter({ account_id: account.id }, '-created_date', 1);
+  const rows = Array.isArray(byId) ? byId : [];
+  if (rows[0]) return rows[0];
+  const byEmail = await base44.asServiceRole.entities.ApiKey.filter({ email: accountEmail(account) }, '-created_date', 1);
+  const older = Array.isArray(byEmail) ? byEmail : [];
+  return older[0] || null;
+}
+
+// The account behind a key request, or the reason it cannot have one.
+async function keyAccount(base44, body) {
+  const token = String(body.token || '').trim();
+  if (!token) return { status: 401, error: 'Sign in to your Sus or Bus account first.' };
+  const account = await findAccountByToken(base44, token);
+  if (!account) return { status: 401, error: 'Your session expired. Sign in again.' };
+  const email = accountEmail(account);
+  if (isBlockedEmail(email)) {
+    return { status: 403, error: 'This address is not allowed to use Sus or Bus.' };
+  }
+  if (!hasGoogle(account)) {
+    return {
+      status: 403,
+      error: 'A yeskey needs Google connected to the account. Sign in with Google, or connect Google on your account page.'
+    };
+  }
+  return { account, email };
+}
+
+async function status(base44, body) {
+  const found = await keyAccount(base44, body);
+  if (found.error) {
+    return Response.json({ signed_in: false, error: found.error }, { status: found.status });
+  }
+  const key = await findKey(base44, found.account);
+  return Response.json({
+    signed_in: true,
+    email: found.email,
+    google: true,
+    has_key: !!key,
+    active: key ? key.active !== false : false,
+    invalidated_reason: (key && key.invalidated_reason) || '',
+    plan: key ? plan(key) : plan(null)
+  });
+}
+
+async function createKey(base44, body) {
+  const found = await keyAccount(base44, body);
+  if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+  const existing = await findKey(base44, found.account);
   if (existing) {
-    // The email is the account: signing up again with the same address hands
-    // back the same key, so a lost key is recoverable.
-    return Response.json({
-      created: false,
-      email,
-      yeskey: existing.yeskey,
-      key_length: YESKEY_LENGTH,
-      plan: plan(existing),
-      message: 'This email already has a yeskey. It is the same key every time you sign up with this address.',
-      docs: DOCS_URL
-    });
+    return Response.json(
+      { error: 'This account already has a yeskey. Regenerate it if you lost it.' },
+      { status: 409 }
+    );
   }
 
   const yeskey = generateYeskey();
   const record = await base44.asServiceRole.entities.ApiKey.create({
-    email,
+    email: found.email,
+    account_id: found.account.id,
     yeskey,
     active: true,
     checks_used: 0,
@@ -70,11 +119,50 @@ async function signup(base44, body) {
 
   return Response.json({
     created: true,
-    email,
-    yeskey: record.yeskey || yeskey,
+    email: found.email,
+    yeskey: (record && record.yeskey) || yeskey,
     key_length: YESKEY_LENGTH,
     plan: plan(record),
-    message: 'Keep this key secret. It is your password to the API.',
+    message: 'This is the only time the key is shown. Save it now.',
+    docs: DOCS_URL
+  });
+}
+
+async function regenerateKey(base44, body) {
+  const found = await keyAccount(base44, body);
+  if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+  const existing = await findKey(base44, found.account);
+  if (!existing) return await createKey(base44, body);
+
+  // A key switched off in the datasets stays off: regenerating must not hand a
+  // fresh key to an account the owner blocked on purpose.
+  if (existing.active === false && !existing.invalidated_reason) {
+    return Response.json(
+      { error: 'This yeskey was turned off by the site owner and cannot be regenerated.' },
+      { status: 403 }
+    );
+  }
+
+  const yeskey = generateYeskey();
+  await base44.asServiceRole.entities.ApiKey.update(existing.id, {
+    email: found.email,
+    account_id: found.account.id,
+    yeskey,
+    active: true,
+    inactive_since: '',
+    invalidated_at: '',
+    invalidated_reason: ''
+  });
+
+  return Response.json({
+    created: false,
+    regenerated: true,
+    email: found.email,
+    yeskey,
+    key_length: YESKEY_LENGTH,
+    plan: plan(existing),
+    message: 'The old key stopped working the moment this one was made. This is the only time it is shown.',
     docs: DOCS_URL
   });
 }
@@ -113,7 +201,7 @@ async function scan(base44, req, body) {
   const yeskey = headerKey || (typeof body.yeskey === 'string' ? body.yeskey.trim() : '');
   if (!yeskey) {
     return Response.json(
-      { error: 'A yeskey is required. Sign up free in the developer docs (1000 checks a month).', docs: DOCS_URL },
+      { error: 'A yeskey is required. Create one free in the developer docs (1000 checks a month).', docs: DOCS_URL },
       { status: 401 }
     );
   }
@@ -171,13 +259,16 @@ export default async function (req: Request): Promise<Response> {
 
     const action = String(body.action || (body.content ? 'scan' : '')).trim().toLowerCase();
 
-    if (action === 'signup') return await signup(base44, body);
+    if (action === 'status') return await status(base44, body);
+    if (action === 'create') return await createKey(base44, body);
+    if (action === 'regenerate') return await regenerateKey(base44, body);
     if (action === 'usage') return await usage(base44, req, body);
     if (action === 'scan') return await scan(base44, req, body);
 
     return Response.json(
       {
-        error: 'Unknown action. Use "signup" to get a yeskey, "usage" to check your quota, or "scan" to check content.',
+        error:
+          'Unknown action. Use "status", "create" or "regenerate" with your account session, "usage" with your yeskey, or "scan" to check content.',
         docs: DOCS_URL
       },
       { status: 400 }

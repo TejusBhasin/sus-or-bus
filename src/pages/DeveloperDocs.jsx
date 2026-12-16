@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Code2, ShieldCheck, Terminal } from 'lucide-react';
 import Footer from '@/components/susbus/Footer';
-import YeskeySignup from '@/components/developers/YeskeySignup';
+import YeskeyPanel from '@/components/developers/YeskeyPanel';
 import CodeBlock from '@/components/developers/CodeBlock';
 import FunctionList from '@/components/developers/FunctionList';
 
@@ -50,24 +50,31 @@ const RESPONSE_EXAMPLE = `{
   "report_id": "68f1c0a9e2b7d40013c8a1f2"
 }`;
 
-const SIGNUP_EXAMPLE = `curl -X POST ${ENDPOINT} \\
+const CREATE_EXAMPLE = `curl -X POST ${ENDPOINT} \\
   -H "Content-Type: application/json" \\
-  -d '{ "action": "signup", "email": "you@example.com" }'`;
+  -d '{ "action": "create", "token": "YOUR_ACCOUNT_TOKEN" }'`;
+
+const REGENERATE_EXAMPLE = `curl -X POST ${ENDPOINT} \\
+  -H "Content-Type: application/json" \\
+  -d '{ "action": "regenerate", "token": "YOUR_ACCOUNT_TOKEN" }'`;
 
 const USAGE_EXAMPLE = `curl -X POST ${ENDPOINT} \\
   -H "Content-Type: application/json" \\
   -d '{ "action": "usage", "yeskey": "YOUR_YESKEY" }'`;
 
 const ACTIONS = [
-  { name: 'signup', body: '{ email }', result: 'Your yeskey (5000 characters) and the quota it starts with.' },
+  { name: 'status', body: '{ token }', result: 'Whether the signed-in account has a key, and its quota.' },
+  { name: 'create', body: '{ token }', result: 'A new yeskey, shown once. Needs Google connected to the account.' },
+  { name: 'regenerate', body: '{ token }', result: 'A replacement yeskey, shown once. The old one dies immediately.' },
   { name: 'usage', body: '{ yeskey }', result: 'Checks used, checks left and when the counter resets.' },
   { name: 'scan', body: '{ yeskey, type, content }', result: 'Verdict, score, points and a report id.' }
 ];
 
 const ERRORS = [
   { code: '400', meaning: 'The body was not JSON, the type is not url / text / email, or content is missing.' },
-  { code: '401', meaning: 'No yeskey was sent, or the request came from outside the app.' },
-  { code: '403', meaning: 'The yeskey is wrong or has been turned off.' },
+  { code: '401', meaning: 'No yeskey was sent, the account session is missing, or the request came from outside the app.' },
+  { code: '403', meaning: 'The yeskey is wrong, turned off, invalidated, or the account has no Google connected.' },
+  { code: '409', meaning: 'The account already has a yeskey. Regenerate it instead of creating another.' },
   { code: '429', meaning: 'The key has used its 1000 checks for this month.' }
 ];
 
@@ -103,18 +110,19 @@ export default function DeveloperDocs() {
           <h1 className="text-3xl font-semibold tracking-tight text-foreground">Sus or Bus API</h1>
           <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
             One endpoint that answers whether a website, a message or an email looks safe. Same deterministic engine the
-            app and the browser extension run, no AI in the decision. Sign up for a yeskey and call it from anything.
+            app and the browser extension run, no AI in the decision. Sign in with Google, create a yeskey, and call it
+            from anything.
           </p>
         </header>
 
         <div className="mt-6">
-          <YeskeySignup />
+          <YeskeyPanel />
         </div>
 
         <Section icon={Terminal} eyebrow="the endpoint" title="POST one JSON body, get a verdict">
           <p className="text-sm text-muted-foreground leading-relaxed">
             Every call is a POST to a single URL with an <span className="font-mono text-foreground">action</span> in the
-            body. Three actions exist:
+            body. Five actions exist:
           </p>
           <div className="mt-4 rounded-xl border border-border overflow-hidden">
             <div className="divide-y divide-border">
@@ -129,7 +137,8 @@ export default function DeveloperDocs() {
           </div>
           <div className="mt-4 space-y-3">
             <CodeBlock label="endpoint" code={ENDPOINT} />
-            <CodeBlock label="sign up (once)" code={SIGNUP_EXAMPLE} />
+            <CodeBlock label="create a key (signed in)" code={CREATE_EXAMPLE} />
+            <CodeBlock label="regenerate a key (signed in)" code={REGENERATE_EXAMPLE} />
             <CodeBlock label="scan a website" code={CURL_EXAMPLE} />
             <CodeBlock label="scan a message, from code" code={JS_EXAMPLE} />
             <CodeBlock label="check your quota" code={USAGE_EXAMPLE} />
@@ -148,21 +157,35 @@ export default function DeveloperDocs() {
         <Section icon={ShieldCheck} eyebrow="keys and limits" title="What a yeskey is">
           <ul className="space-y-3 text-sm text-muted-foreground leading-relaxed">
             <li>
+              <span className="text-foreground">An account, not an email.</span> A key is issued to a Sus or Bus account,
+              and only to one with Google connected — created with Google, or Google linked to it later. Email-only
+              accounts cannot get one.
+            </li>
+            <li>
+              <span className="text-foreground">Shown once.</span> The key appears a single time, when it is created or
+              regenerated. Lost it? Regenerate: the old key stops working the moment the new one is made.
+            </li>
+            <li>
               <span className="text-foreground">5000 characters, alphanumeric.</span> Send it as{' '}
               <span className="font-mono text-foreground">yeskey</span> in the body or as an{' '}
               <span className="font-mono text-foreground">x-yeskey</span> header.
             </li>
             <li>
               <span className="text-foreground">1000 checks a month per key.</span> The counter resets on the 1st. Every
-              scan counts one, signup and usage are free.
+              scan counts one; status, create, regenerate and usage are free.
             </li>
             <li>
-              <span className="text-foreground">One key per email.</span> Your email is the account: sign up again with
-              the same address and you get the same key back.
+              <span className="text-foreground">The key lives with the account.</span> If the account is deleted the key
+              goes inactive for 30 days and is then invalidated. If Google is removed from the account the key is
+              invalidated at once.
             </li>
             <li>
-              <span className="text-foreground">A wrong key is refused.</span> Not ignored: an invalid or switched-off
-              key gets 403, and an exhausted one gets 429. Nothing is checked until the key passes.
+              <span className="text-foreground">The owner can switch a key off.</span> A key turned off from the datasets
+              is refused immediately and cannot be regenerated by its holder.
+            </li>
+            <li>
+              <span className="text-foreground">A wrong key is refused.</span> Not ignored: an invalid, off or
+              invalidated key gets 403, and an exhausted one gets 429. Nothing is checked until the key passes.
             </li>
             <li>
               <span className="text-foreground">The app itself does not need a key.</span> Requests from susorbus.com,
@@ -175,6 +198,11 @@ export default function DeveloperDocs() {
               <span className="font-mono text-foreground">text</span>) and email messages (
               <span className="font-mono text-foreground">email</span>). HTML, source code, policy documents and image
               uploads stay inside the app.
+            </li>
+            <li>
+              <span className="text-foreground">No AI, no agents.</span> Automated agents and AI models may not use this
+              site, create an account, or obtain a yeskey, and may not impersonate a person to get one. It is prohibited
+              by law, and such accounts and keys are removed.
             </li>
           </ul>
         </Section>

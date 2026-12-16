@@ -30,6 +30,9 @@ export default async function(req) {
       cache_days: clampNum(body.cache_days, 1, 90, 7),
       max_cache_entries: clampNum(body.max_cache_entries, 50, 5000, 500),
       announcement: String(body.announcement || '').trim().slice(0, 500),
+      announcement_target: ['app', 'website', 'extension', 'all'].includes(body.announcement_target)
+        ? body.announcement_target
+        : 'all',
       announcement_expires: String(body.announcement_expires || '').trim().slice(0, 40)
     };
 

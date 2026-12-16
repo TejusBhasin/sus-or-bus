@@ -8,6 +8,20 @@ export function isEmail(email) {
   return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+// Addresses and domains banned from Sus or Bus: no account, no yeskey, no
+// sign-in. agentmail.to is an AI-agent inbox service, and automated and AI
+// access to this site is prohibited.
+const BLOCKED_EMAILS = ['gorkie@agentmail.to'];
+const BLOCKED_DOMAINS = ['agentmail.to'];
+
+export function isBlockedEmail(email) {
+  const value = String(email || '').trim().toLowerCase();
+  if (!value) return false;
+  if (BLOCKED_EMAILS.includes(value)) return true;
+  const domain = value.split('@').pop() || '';
+  return BLOCKED_DOMAINS.includes(domain);
+}
+
 export function makeSalt() {
   return [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
 }

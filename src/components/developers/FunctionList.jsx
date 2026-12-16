@@ -6,7 +6,8 @@ const FUNCTIONS = [
   {
     name: 'developerApi',
     access: 'yeskey',
-    purpose: 'The public API. signup, usage and scan (url, text or email). Counts against your 1000-a-month quota.'
+    purpose:
+      'The public API. status, create and regenerate a yeskey from your account session, then usage and scan (url, text or email). Counts against your 1000-a-month quota.'
   },
   {
     name: 'analyzeContent',
@@ -21,12 +22,13 @@ const FUNCTIONS = [
   {
     name: 'extensionConfig',
     access: 'app',
-    purpose: 'Returns the trusted-domain list, cache settings and announcement the browser extension loads.'
+    purpose:
+      'Returns the trusted-domain list, cache settings and the announcement, for the browser extension and for the site popup.'
   },
   {
     name: 'saveExtensionConfig',
     access: 'app',
-    purpose: 'Admin-only: writes the extension configuration.'
+    purpose: 'Owner-only: writes the extension configuration from the datasets.'
   },
   {
     name: 'stressTest',
@@ -47,11 +49,6 @@ const FUNCTIONS = [
     name: 'linkProvider / accountLists / recoveryCode / platformSignIn',
     access: 'app',
     purpose: 'Extension account linking, whitelist and blacklist sync, recovery codes and provider sign-in.'
-  },
-  {
-    name: 'adminGate',
-    access: 'app',
-    purpose: 'Checks the admin password on the admin screens.'
   }
 ];
 
