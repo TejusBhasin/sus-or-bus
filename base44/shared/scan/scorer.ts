@@ -139,10 +139,20 @@ export function calculateRiskScore(findings = [], options = {}) {
   let score = Math.max(scoring.minScore, Math.min(scoring.maxScore, Math.round(scoring.baseScore - effectiveDeduction)));
 
   // Independent popularity corroboration lifts the floor for long-established,
-  // widely used domains, so a household name is not rated SUS over missing
-  // hardening. It never applies when the evidence shows an actual threat.
+  // widely used domains, so a household name is not rated SUS over soft signals
+  // such as wording, headers or a bundled script. The floor is withheld only for
+  // a hard threat that no popular site exhibits: a phishing feed hit, a
+  // credential form aimed at another origin, a borrowed brand, a bait address.
+  const HARD_THREATS = new Set([
+    "CORR_PHISHING_FEED_HIT",
+    "SEC_FORM_PASSWORD_CROSS_ORIGIN",
+    "REP_BRAND_IMPERSONATION",
+    "ADDRESS_SCAM_WORDING",
+    "REP_DOMAIN_IP_LITERAL"
+  ]);
+  const hasHardThreat = findings.some((f) => HARD_THREATS.has(f.id) || f.severity === "critical");
   const floor = Number(options.scoreFloor) || 0;
-  if (floor > 0 && !hasThreat && score < floor) score = floor;
+  if (floor > 0 && !hasHardThreat && score < floor) score = floor;
 
   // Resolve verdict from knowledge base
   let verdictObj = verdicts.verdicts.find(v => score >= v.minScore && score <= v.maxScore);

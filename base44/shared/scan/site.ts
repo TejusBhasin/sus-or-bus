@@ -302,8 +302,11 @@ export async function runFullScan(targetInput, options = {}) {
   // An impersonation finding says the domain is not the brand's. Independent
   // popularity data settles that question: a domain inside the top 100,000 is
   // the established owner, and a lookalike is never ranked.
+  // A domain that appears in the public popularity list is the established
+  // owner of its own name, so a borrowed-brand warning cannot be right for it.
+  // Any rank is enough: a lookalike is never ranked at all.
   let consolidated = allFindings;
-  if (popularity && popularity.status === "ranked" && popularity.rank <= 100000) {
+  if (popularity && popularity.status === "ranked") {
     consolidated = allFindings.filter((f) => f && f.id !== "REP_BRAND_IMPERSONATION");
   }
 

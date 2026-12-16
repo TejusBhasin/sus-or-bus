@@ -16,8 +16,8 @@ for (const f of findings.findings) {
 // domains ("googlemail.com", "google-analytics.com") is the company itself,
 // not a borrowed name, so those are never reported as impersonation.
 const BRAND_OWNED = {
-  google: ["google.com", "googlemail.com", "gmail.com", "googleapis.com", "google-analytics.com", "googlecommerce.com", "googletagmanager.com", "googlesyndication.com", "googleadservices.com", "googleusercontent.com", "gstatic.com", "youtube.com", "youtu.be", "doubleclick.net", "ggpht.com", "ytimg.com", "blogger.com", "android.com", "chrome.com", "google.org", "recaptcha.net", "1e100.net", "google.co.uk", "google.de", "google.fr", "google.ca", "google.com.au", "google.co.jp", "google.com.br", "google.es", "google.it", "google.nl", "google.co.in"],
-  microsoft: ["microsoft.com", "microsoftonline.com", "live.com", "outlook.com", "hotmail.com", "msn.com", "bing.com", "office.com", "office365.com", "windows.com", "skype.com", "skypeassets.com", "xbox.com", "azure.com", "sharepoint.com", "onedrive.com", "msftncsi.com", "msftconnecttest.com", "microsoft.co.uk", "microsoft.de", "microsoft.fr", "microsoft.ca", "microsoft.com.au", "microsoft.co.jp"],
+  google: ["google.com", "googlemail.com", "gmail.com", "googleapis.com", "google-analytics.com", "googlecommerce.com", "googletagmanager.com", "googletagservices.com", "googlesyndication.com", "googleadservices.com", "googleusercontent.com", "googlevideo.com", "gstatic.com", "youtube.com", "youtu.be", "doubleclick.net", "ggpht.com", "ytimg.com", "blogger.com", "android.com", "chrome.com", "google.org", "recaptcha.net", "1e100.net", "google.co.uk", "google.de", "google.fr", "google.ca", "google.com.au", "google.co.jp", "google.com.br", "google.es", "google.it", "google.nl", "google.co.in"],
+  microsoft: ["microsoft.com", "microsoftonline.com", "microsoftstore.com", "microsoft365.com", "live.com", "live.net", "outlook.com", "hotmail.com", "msn.com", "bing.com", "bing.net", "office.com", "office.net", "office365.com", "windows.com", "windowsupdate.com", "skype.com", "skypeassets.com", "xbox.com", "xboxlive.com", "azure.com", "sharepoint.com", "onedrive.com", "msftncsi.com", "msftconnecttest.com", "msftauth.net", "msedge.net", "microsoft.co.uk", "microsoft.de", "microsoft.fr", "microsoft.ca", "microsoft.com.au", "microsoft.co.jp"],
   apple: ["apple.com", "icloud.com", "me.com", "itunes.com", "mzstatic.com", "cdn-apple.com", "appstore.com", "apple.co", "beats.com", "shazam.com"],
   paypal: ["paypal.com", "paypal.me", "paypalobjects.com", "paypal-community.com", "paypal.co.uk", "paypal.de", "paypal.fr", "paypal.ca", "paypal.com.au", "venmo.com", "braintreegateway.com"],
   amazon: ["amazon.com", "amazon.co.uk", "amazon.de", "amazon.fr", "amazon.ca", "amazon.com.au", "amazon.co.jp", "amazon.in", "amazon.es", "amazon.it", "amazon.nl", "amazon.com.br", "amazon.com.mx", "amazon.cn", "amazon.sg", "amazon.ae", "amazon.sa", "amazon.se", "amazon.pl", "amazon.com.tr", "amazon.co.za", "amazonaws.com", "media-amazon.com", "primevideo.com", "audible.com", "twitch.tv", "zappos.com", "wholefoodsmarket.com", "amzn.to"],
@@ -226,8 +226,13 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
   const hasPasswordInput = /<input[^>]+type=["']password["']/i.test(html);
   const insecureForm = forms.find(f => f.hasPassword && (f.isInsecure || f.isCrossOrigin));
 
-  // Script obfuscation check
-  const hasScriptObfuscation = /(?:eval\s*\(\s*(?:unescape|atob|decodeURIComponent)\s*\(|document\.write\s*\(\s*unescape\s*\()/i.test(html);
+  // Script obfuscation check. A real build ships many script files; an
+  // eval-unpacker does not, so a page with a normal bundle is never flagged for
+  // one match inside its own bootstrap code.
+  const bundleLike = externalScripts.length >= 5;
+  const hasScriptObfuscation =
+    !bundleLike &&
+    /(?:eval\s*\(\s*(?:unescape|atob|decodeURIComponent)\s*\(|document\.write\s*\(\s*unescape\s*\()/i.test(html);
 
   // Scam language match against knowledge base catalog
   // Scam wording in the page text AND in the address itself — the address is
@@ -301,9 +306,12 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
   // short enough to be a lure and says something decisive.
   const pageTextLength = text.trim().length;
   const lureShaped = pageTextLength > 0 && pageTextLength < 1200;
+  // On a normal page, wording alone is never decisive: shops, news sites and ad
+  // slots carry the same phrases. It sinks the verdict only beside a deception
+  // technique, or on a page short enough to be a lure.
   const scamIsDeception =
     (matchedScamPhrases.length > 0 && deceptionContext) ||
-    (strongScamPhrase && (lureShaped || matchedScamPhrases.length >= 2));
+    (strongScamPhrase && lureShaped);
 
   // Build normalized observations object for the Rule Engine
   const observations = {
@@ -360,6 +368,10 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
   for (const [topic, info] of Object.entries(topics)) {
     const matched = info.words.map(w => ({ w, n: countWord(text, w) })).filter(h => h.n > 0);
     if (matched.length === 0) continue;
+    // One incidental word is not a topic: "wallet" on a shoe shop, "token" in a
+    // sign-in flow. Two distinct terms, used at least three times, is.
+    const totalHits = matched.reduce((sum, h) => sum + h.n, 0);
+    if (matched.length < 2 || totalHits < 3) continue;
     const evidenceStr = matched.map(h => `'${h.w}' x${h.n}`).join(", ");
     if (topicDef) {
       const vars = { topic, evidenceStr, title: title || "" };

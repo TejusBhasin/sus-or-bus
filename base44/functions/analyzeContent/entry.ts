@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { normalizeUrl, safeFetch } from '../../shared/urlSafety.ts';
 import { resolveAndValidate } from '../../shared/scan/dns.ts';
 import { looksBinary, transcribeUploadedFile } from '../../shared/fileText.ts';
-import { runFullScan } from '../../shared/scan/site.ts';
+import { safeRunFullScan, incompleteFinding } from '../../shared/scan/guard.ts';
 import { gatherTrustSignals, trustFindings } from '../../shared/scan/trust.ts';
 import { corroborateMessage, messageCorroborationFindings } from '../../shared/scan/corroborate.ts';
 import {
@@ -217,14 +217,9 @@ export default async function(req) {
       }
 
       // --- heuristic engine (headers, trackers, policies, vectors) ---
-      let scan = null;
-      if (!domainDead) {
-        try {
-          scan = await runFullScan(url);
-        } catch (e) {
-          console.log('heuristic scan failed, using basic pipeline:', String(e && e.message));
-        }
-      }
+      // safeRunFullScan never throws: it retries with the optional layers off
+      // and returns null, which hands the scan to the basic pipeline below.
+      const scan = domainDead ? null : await safeRunFullScan(url);
       if (scan) {
         const points = scan.findings.map((f) => ({
           title: f.title,
@@ -635,6 +630,41 @@ export default async function(req) {
       reportId: report.id
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    // A scan never ends on an error page. If the pipeline itself broke, the
+    // visitor still gets a saved report that says the checks did not finish,
+    // and the verdict stays on the cautious side rather than claiming safety.
+    const message = String((error && error.message) || 'unexpected error');
+    console.log('scan failed outright:', message);
+    const result = scoreFindings([incompleteFinding(message)]);
+    const summary = 'The scan stopped before it finished, so this is not a full assessment. Running it again usually completes.';
+    const payload = {
+      verdict: 'sus',
+      score: Math.min(result.score, 50),
+      summary,
+      simple_summary: summary,
+      points: result.points,
+      details: emptyDetails(),
+      preview: { title: '', description: '', status: null, finalUrl: '', fetchError: message },
+      sourceCode: '',
+      terms_privacy: null,
+      reportId: null
+    };
+    try {
+      const client = createClientFromRequest(req);
+      const saved = await client.asServiceRole.entities.Report.create({
+        input_type: 'url',
+        input_content: '',
+        verdict: payload.verdict,
+        score: payload.score,
+        summary,
+        simple_summary: summary,
+        points: payload.points,
+        details: payload.details
+      });
+      payload.reportId = saved.id;
+    } catch (e) {
+      console.log('incomplete report could not be saved:', String(e && e.message));
+    }
+    return Response.json(payload);
   }
 }

@@ -1284,7 +1284,7 @@ export function scoreFindings(rawFindings) {
   }
   score += GOOD_BONUS * Math.min(goodCount, GOOD_CAP);
 
-  const critical = unique.some((f) => f.critical);
+  const critical = unique.some((f) => f.critical || f.severity === 'critical');
   if (critical) score = Math.min(score, CRITICAL_CEILING);
 
   score = Math.round(Math.max(0, Math.min(100, score)));
