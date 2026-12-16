@@ -119,14 +119,18 @@ async function findKeyAccount(base44: any, record: any) {
 }
 
 function invalidatedMessage(record: any) {
+  if (record.invalidated_reason === 'google_removed') {
+    return 'This yeskey was invalidated because Google is no longer connected to its account.';
+  }
   if (record.invalidated_reason === 'account_deleted') {
     return 'This yeskey was invalidated because its account was deleted.';
   }
   return 'That yeskey has been turned off.';
 }
 
-// A yeskey only lives as long as the account behind it: a deleted account
-// leaves the key inactive for 30 days and then invalidates it.
+// A yeskey only lives as long as the account behind it, and only while that
+// account has Google connected: a deleted account leaves the key inactive for
+// 30 days and then invalidates it, and removing Google invalidates it at once.
 async function accountStanding(base44: any, record: any): Promise<{ ok: boolean; error?: string }> {
   const now = new Date();
   const save = (patch: any) =>
@@ -154,6 +158,12 @@ async function accountStanding(base44: any, record: any): Promise<{ ok: boolean;
 
   // The account came back (for example a deletion that was undone).
   if (record.inactive_since) await save({ inactive_since: '' });
+
+  const hasGoogle = (account.linked_identities || []).some((i: any) => i && i.provider === 'google');
+  if (!hasGoogle) {
+    await save({ active: false, invalidated_at: now.toISOString(), invalidated_reason: 'google_removed' });
+    return { ok: false, error: 'This yeskey was invalidated because Google is no longer connected to its account.' };
+  }
 
   return { ok: true };
 }
