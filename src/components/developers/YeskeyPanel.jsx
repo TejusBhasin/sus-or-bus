@@ -14,11 +14,11 @@ async function call(payload) {
   return data;
 }
 
-// A yeskey belongs to a Sus or Bus account that has Google connected. The key
-// is shown once, right when it is made; after that the owner regenerates it
-// instead of signing up again.
+// A yeskey is tied to the email on a Sus or Bus account. The key is shown once,
+// right when it is made; after that the owner regenerates it instead of signing
+// up again.
 export default function YeskeyPanel() {
-  const [phase, setPhase] = useState('loading'); // loading | signed-out | no-google | ready
+  const [phase, setPhase] = useState('loading'); // loading | signed-out | ready
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -42,7 +42,7 @@ export default function YeskeyPanel() {
     try {
       const data = await call({ action: 'status', token: session.token });
       setStatus(data);
-      setPhase(data.google ? 'ready' : 'no-google');
+      setPhase('ready');
     } catch (err) {
       setStatus(null);
       setPhase('signed-out');
@@ -121,8 +121,7 @@ export default function YeskeyPanel() {
     return shell(
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground leading-relaxed">
-          A yeskey is issued to a Sus or Bus account, not to an email address. Sign in with Google to create one —
-          that is the only sign-in a key is issued for.
+          A yeskey is tied to the email on your Sus or Bus account. Sign in with any method and create one.
         </p>
         <ProviderButtons onPick={pickProvider} busy={providerBusy} />
         <p className="text-xs text-muted-foreground leading-relaxed">
@@ -132,24 +131,6 @@ export default function YeskeyPanel() {
           </Link>{' '}
           and come back here.
         </p>
-      </div>
-    );
-  }
-
-  if (phase === 'no-google') {
-    return shell(
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          <span className="font-mono text-foreground">{status?.email}</span> is signed in, but Google is not connected
-          to it. A yeskey is only issued to an account with Google connected.
-        </p>
-        <Button asChild className="w-full sm:w-auto">
-          <Link to="/account">Connect Google on your account</Link>
-        </Button>
-        <Button variant="ghost" size="sm" onClick={load} className="text-muted-foreground">
-          <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-          I connected it — check again
-        </Button>
       </div>
     );
   }
@@ -189,8 +170,8 @@ export default function YeskeyPanel() {
   return shell(
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground leading-relaxed">
-        Signed in as <span className="font-mono text-foreground">{status?.email}</span> with Google connected. A key
-        gets 1000 checks a month, free.
+        Signed in as <span className="font-mono text-foreground">{status?.email}</span>. A key gets 1000 checks a
+        month, free.
       </p>
 
       {status?.has_key ? (

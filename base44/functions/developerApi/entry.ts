@@ -19,13 +19,13 @@ import { findAccountByToken, isBlockedEmail } from '../../shared/accountAuth.ts'
 //   { "action": "usage",      "yeskey": "..." }  -> checks left this month
 //   { "action": "scan",       "yeskey": "...", "type": "url" | "text" | "email", "content": "..." }
 //
-// A yeskey belongs to a Sus or Bus account, never to a bare email: the account
-// must exist and must have Google connected (created with Google, or Google
-// linked to it later). The key is shown once, when it is made; after that the
-// owner regenerates it instead of signing up again. 1000 checks a calendar
-// month. The scan itself is the app's own deterministic engine: this endpoint
-// validates the key and then calls analyzeContent with it, so there is exactly
-// one scan pipeline and one quota counter (analyzeContent's gate counts it).
+// A yeskey is tied to the email on a Sus or Bus account: the account must
+// exist, and any sign-in method is enough to create or regenerate its key.
+// The key is shown once, when it is made; after that the owner regenerates it
+// instead of signing up again. 1000 checks a calendar month. The scan itself is
+// the app's own deterministic engine: this endpoint validates the key and then
+// calls analyzeContent with it, so there is exactly one scan pipeline and one
+// quota counter (analyzeContent's gate counts it).
 
 // Key management needs the owner's own session; a scan needs the key itself.
 const SCAN_ENDPOINT = 'https://susbus.base44.app/functions/analyzeContent';
@@ -47,10 +47,6 @@ function accountEmail(account) {
   return String((account && account.email) || '').trim().toLowerCase();
 }
 
-function hasGoogle(account) {
-  return ((account && account.linked_identities) || []).some((i) => i && i.provider === 'google');
-}
-
 async function findKey(base44, account) {
   const byId = await base44.asServiceRole.entities.ApiKey.filter({ account_id: account.id }, '-created_date', 1);
   const rows = Array.isArray(byId) ? byId : [];
@@ -70,12 +66,6 @@ async function keyAccount(base44, body) {
   if (isBlockedEmail(email)) {
     return { status: 403, error: 'This address is not allowed to use Sus or Bus.' };
   }
-  if (!hasGoogle(account)) {
-    return {
-      status: 403,
-      error: 'A yeskey needs Google connected to the account. Sign in with Google, or connect Google on your account page.'
-    };
-  }
   return { account, email };
 }
 
@@ -88,7 +78,6 @@ async function status(base44, body) {
   return Response.json({
     signed_in: true,
     email: found.email,
-    google: true,
     has_key: !!key,
     active: key ? key.active !== false : false,
     invalidated_reason: (key && key.invalidated_reason) || '',

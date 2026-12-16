@@ -4,11 +4,11 @@
   "properties": {
     "email": {
       "type": "string",
-      "description": "Email of the Sus or Bus account that owns this yeskey"
+      "description": "Email this yeskey is tied to: the email on the Sus or Bus account that owns it"
     },
     "account_id": {
       "type": "string",
-      "description": "ExtensionAccount id of the owner. The key only works while that account exists and has Google connected"
+      "description": "ExtensionAccount id of the owner. The key only works while that account exists"
     },
     "yeskey": {
       "type": "string",
@@ -42,7 +42,7 @@
     },
     "invalidated_reason": {
       "type": "string",
-      "description": "Why it was invalidated: account_deleted or google_removed"
+      "description": "Why it was invalidated: account_deleted"
     },
     "description": {
       "type": "string",

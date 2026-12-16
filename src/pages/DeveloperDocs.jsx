@@ -64,7 +64,7 @@ const USAGE_EXAMPLE = `curl -X POST ${ENDPOINT} \\
 
 const ACTIONS = [
   { name: 'status', body: '{ token }', result: 'Whether the signed-in account has a key, and its quota.' },
-  { name: 'create', body: '{ token }', result: 'A new yeskey, shown once. Needs Google connected to the account.' },
+  { name: 'create', body: '{ token }', result: 'A new yeskey, shown once, tied to the email on the account.' },
   { name: 'regenerate', body: '{ token }', result: 'A replacement yeskey, shown once. The old one dies immediately.' },
   { name: 'usage', body: '{ yeskey }', result: 'Checks used, checks left and when the counter resets.' },
   { name: 'scan', body: '{ yeskey, type, content }', result: 'Verdict, score, points and a report id.' }
@@ -73,7 +73,7 @@ const ACTIONS = [
 const ERRORS = [
   { code: '400', meaning: 'The body was not JSON, the type is not url / text / email, or content is missing.' },
   { code: '401', meaning: 'No yeskey was sent, the account session is missing, or the request came from outside the app.' },
-  { code: '403', meaning: 'The yeskey is wrong, turned off, invalidated, or the account has no Google connected.' },
+  { code: '403', meaning: 'The yeskey is wrong, turned off, or invalidated.' },
   { code: '409', meaning: 'The account already has a yeskey. Regenerate it instead of creating another.' },
   { code: '429', meaning: 'The key has used its 1000 checks for this month.' }
 ];
@@ -110,8 +110,8 @@ export default function DeveloperDocs() {
           <h1 className="text-3xl font-semibold tracking-tight text-foreground">Sus or Bus API</h1>
           <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
             One endpoint that answers whether a website, a message or an email looks safe. Same deterministic engine the
-            app and the browser extension run, no AI in the decision. Sign in with Google, create a yeskey, and call it
-            from anything.
+            app and the browser extension run, no AI in the decision. Sign in, create a yeskey, and call it from
+            anything.
           </p>
         </header>
 
@@ -157,9 +157,8 @@ export default function DeveloperDocs() {
         <Section icon={ShieldCheck} eyebrow="keys and limits" title="What a yeskey is">
           <ul className="space-y-3 text-sm text-muted-foreground leading-relaxed">
             <li>
-              <span className="text-foreground">An account, not an email.</span> A key is issued to a Sus or Bus account,
-              and only to one with Google connected — created with Google, or Google linked to it later. Email-only
-              accounts cannot get one.
+              <span className="text-foreground">Tied to your email.</span> A key belongs to the email on your Sus or Bus
+              account, and any sign-in method can create it. One key per email.
             </li>
             <li>
               <span className="text-foreground">Shown once.</span> The key appears a single time, when it is created or
@@ -176,8 +175,7 @@ export default function DeveloperDocs() {
             </li>
             <li>
               <span className="text-foreground">The key lives with the account.</span> If the account is deleted the key
-              goes inactive for 30 days and is then invalidated. If Google is removed from the account the key is
-              invalidated at once.
+              goes inactive for 30 days and is then invalidated.
             </li>
             <li>
               <span className="text-foreground">The owner can switch a key off.</span> A key turned off from the datasets
@@ -188,9 +186,9 @@ export default function DeveloperDocs() {
               invalidated key gets 403, and an exhausted one gets 429. Nothing is checked until the key passes.
             </li>
             <li>
-              <span className="text-foreground">The app itself does not need a key.</span> Requests from susorbus.com,
-              the platform preview and the browser extensions are recognised as first-party. Everything else, including
-              a plain curl, must send a yeskey.
+              <span className="text-foreground">The app itself does not need a key.</span> The site and the browser
+              extensions fetch a short-lived scan pass before each check instead. Everything else, including a plain
+              curl, must send a yeskey.
             </li>
             <li>
               <span className="text-foreground">Types.</span> The public API checks websites (
