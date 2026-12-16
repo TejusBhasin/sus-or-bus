@@ -25,6 +25,7 @@ import { matchSusKeywords, susKeywordSignal, formatSusMatches, SUS_KEYWORD_COUNT
 import { RISKY_TLDS, analyzeTells } from './scan/tells.ts';
 import { decodeEscapedText, scanCorpus } from './scan/normalize.ts';
 import { selectPhrase } from './scan/variations.ts';
+import { lookalikeBrand } from './scan/lookalike.ts';
 
 const CATEGORY_LIST = ['privacy', 'security', 'trackers', 'content', 'code', 'email', 'reputation'];
 
@@ -190,6 +191,19 @@ export function analyzeDomain(host, isHttps, fullUrl = '', reached = true) {
       category: 'security',
       description: 'The address uses internationalized (punycode) characters. These are legitimate, but they can also be used to create convincing lookalikes of well-known domains.',
       simpleDescription: 'The address contains special letters. That is allowed, but it is also a trick scammers use to fake well-known names, so double-check the spelling.'
+    });
+  }
+  // A name that only imitates a brand: "paypa1.com" with a digit, or a Cyrillic
+  // spelling of a familiar name. Both fold back to the real brand, which that
+  // brand already owns, so the disguise can only be there to deceive.
+  const imitated = lookalikeBrand(host);
+  if (imitated) {
+    pushFinding(findings, {
+      title: 'Address imitates a well-known brand',
+      severity: 'critical',
+      category: 'reputation',
+      description: `The address is a lookalike of ${imitated.brand}: it swaps characters so it reads as the real name at a glance. A brand that already owns its own name has no reason to be spelled this way, so this is a phishing indicator rather than a naming choice.`,
+      simpleDescription: `This address copies ${imitated.brand} by swapping letters or characters. It is not the real site.`
     });
   }
   const hostLabels = host.split('.');

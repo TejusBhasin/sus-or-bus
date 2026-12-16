@@ -235,8 +235,10 @@ export default async function(req) {
         const phrases = await loadVariations(base44);
         const blocked = scan.coverage?.staticHtml === 'blocked';
         const summaries = blocked ? blockedSummaries(scan) : buildSummaries(points, verdict, seed, phrases, 'site');
-        const trackers = scan.analysis.trackers || [];
-        const forms = scan.analysis.forms || [];
+        // A scan that could not read the page carries no forms or trackers;
+        // both are read as lists whatever the scan handed back.
+        const trackers = Array.isArray(scan.analysis?.trackers) ? scan.analysis.trackers : [];
+        const forms = Array.isArray(scan.analysis?.forms) ? scan.analysis.forms : [];
         // Named field types the page asks for, so the detailed report can list them.
         const collectedFromForms = [];
         for (const form of forms) {
@@ -344,7 +346,7 @@ export default async function(req) {
             hasPassword: !!f.hasPassword,
             inputs: f.inputs || []
           })),
-          iframes: (scan.analysis?.iframes || []).map((f) => ({
+          iframes: (Array.isArray(scan.analysis?.iframes) ? scan.analysis.iframes : []).map((f) => ({
             src: f.src || '',
             frameHost: f.frameHost || '',
             isThirdParty: !!f.isThirdParty,

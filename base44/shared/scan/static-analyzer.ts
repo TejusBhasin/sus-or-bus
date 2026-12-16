@@ -6,6 +6,7 @@ import { evaluateObservationRules } from "./engine.ts";
 import { phishing, findings, renderTemplate } from "./knowledge/index.ts";
 import { matchSusKeywords, hasStrongScamPhrase } from "./susKeywords.ts";
 import { registrableDomain } from "./registry.ts";
+import { lookalikeBrand } from "./lookalike.ts";
 
 const findingMap = new Map();
 for (const f of findings.findings) {
@@ -243,7 +244,16 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
       matchedScamPhrases.push(item.phrase);
     }
   }
-  for (const phrase of matchSusKeywords(text, finalUrl)) {
+  // The address is matched without its query string: a search box's contents
+  // are the visitor's words, not the site's.
+  let addressOnly = finalUrl;
+  try {
+    const parsed = new URL(finalUrl);
+    addressOnly = parsed.origin + parsed.pathname;
+  } catch {
+    // keep the raw address
+  }
+  for (const phrase of matchSusKeywords(text, addressOnly)) {
     if (!matchedScamPhrases.includes(phrase)) matchedScamPhrases.push(phrase);
   }
 
@@ -290,6 +300,10 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
     }
   }
 
+  // A name that only imitates a brand: "paypa1" with a digit, or a Cyrillic
+  // spelling of a familiar name. The disguise is the whole point of the domain.
+  const lookalike = hasBrandImpersonation ? null : lookalikeBrand(targetHost);
+
   const thirdPartyFrames = iframes.filter(f => f.isThirdParty);
 
   // Marketing urgency ("last chance", "act now") is what every shop writes. It
@@ -298,8 +312,10 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
   // domain, or an obfuscated unpacker. Otherwise it stays a mild caution, so an
   // honest shop with a lazy developer is never rated SUS for its sale banner.
   const strongScamPhrase = hasStrongScamPhrase(matchedScamPhrases);
+  // Obfuscated script is a code signal, not a claim in the copy: a bundled
+  // tracker on an honest page must never turn sale wording into a scam verdict.
   const deceptionContext =
-    hasBrandImpersonation || Boolean(insecureForm) || hasUnusualDomainStructure || hasScriptObfuscation;
+    hasBrandImpersonation || Boolean(lookalike) || Boolean(insecureForm) || hasUnusualDomainStructure;
   // Wording alone is thin evidence on a page: shops and news sites carry the
   // same phrases inside their ads. A page is rated for scam wording only when
   // that wording sits beside a real deception technique, or when the page is
@@ -398,8 +414,33 @@ export function analyzeStaticDocument(html, targetHost, finalUrl = "") {
     }
   }
 
+  const lookalikeFindings = [];
+  if (lookalike) {
+    lookalikeFindings.push({
+      id: 'REP_BRAND_LOOKALIKE',
+      category: 'reputation',
+      subcategory: 'domain',
+      title: 'Address imitates a well-known brand',
+      simpleTitle: 'The address copies a known name',
+      summary: `The address spells ${lookalike.brand} with swapped characters (${targetHost}), which is how lookalike domains are built: at a glance it reads as the real brand.`,
+      simpleSummary: `The address copies ${lookalike.brand} using swapped letters or characters, the usual way a fake site is made to look real.`,
+      evidence: `Registrable domain: ${ownDomain}.`,
+      whyItMatters: 'The real brand already owns its own name, so a name built to read the same can only be there to be mistaken for it.',
+      simpleWhy: 'Real companies use their own name. This address copies it.',
+      recommendation: 'Reach the service through its official address rather than this link.',
+      simpleRecommendation: 'Close this and type the real site address yourself.',
+      severity: 'high',
+      confidence: 'high',
+      source: 'Address Inspection',
+      status: 'detected',
+      level: 'bad',
+      simple: `The address copies ${lookalike.brand} with swapped characters.`,
+      nerd: `${targetHost} folds back to ${lookalike.brand}.`
+    });
+  }
+
   return {
-    findings: [...engineFindings, ...topicFindings],
+    findings: [...engineFindings, ...topicFindings, ...lookalikeFindings],
     meta: {
       title,
       canonicalUrl,

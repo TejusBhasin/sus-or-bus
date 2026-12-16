@@ -82,6 +82,11 @@ export function normalizeUrl(raw) {
   if (candidate.length > 2000) {
     return { ok: false, error: 'The URL is too long' };
   }
+  // A scheme that is not http(s) is not a website. Without this, "file:///etc/passwd"
+  // is read as a host called "file" and reported as a dead domain.
+  if (/^(file|data|javascript|vbscript|ftp|ftps|blob|about|chrome|ws|wss):/i.test(candidate)) {
+    return { ok: false, error: 'Only http and https addresses can be scanned' };
+  }
   if (!/^https?:\/\//i.test(candidate)) {
     candidate = 'https://' + candidate;
   }

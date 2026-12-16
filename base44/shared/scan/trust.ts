@@ -268,15 +268,17 @@ function reviewFindings(trust) {
       );
     } else if (rating <= 1.5) {
       out.push(
+        // A complaint site collects complaints, so a low average there is
+        // ordinary for a huge company and carries no weight in the verdict.
         mk({
           id: 'TRUST_REVIEWS_NEGATIVE',
-          level: 'bad',
+          level: 'warning',
           category: 'reputation',
           subcategory: 'scam',
           title: `Independent reviews average ${rating.toFixed(1)}/5`,
           simpleTitle: 'Independent reviews are very poor',
-          summary: `${total.toLocaleString('en-US')} reviews on ${source.source} average ${rating.toFixed(1)} out of 5. That is an unusually poor record for a legitimate business.`,
-          simpleSummary: `On ${source.source}, people rate this site ${rating.toFixed(1)} out of 5. That is very bad.`,
+          summary: `${total.toLocaleString('en-US')} reviews on ${source.source} average ${rating.toFixed(1)} out of 5. Complaint sites collect complaints, so a large business can sit low here however it behaves; treat it as context, not proof.`,
+          simpleSummary: `On ${source.source}, people rate this site ${rating.toFixed(1)} out of 5. Sites like that mostly collect complaints, so read a few before judging.`,
           evidence,
           whyItMatters: 'A large body of near-universally negative reviews usually describes undelivered goods, refused refunds or fraud.',
           simpleWhy: 'Lots of people are saying it went badly. That is worth taking seriously.',

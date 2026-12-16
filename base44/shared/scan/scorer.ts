@@ -147,6 +147,7 @@ export function calculateRiskScore(findings = [], options = {}) {
     "CORR_PHISHING_FEED_HIT",
     "SEC_FORM_PASSWORD_CROSS_ORIGIN",
     "REP_BRAND_IMPERSONATION",
+    "REP_BRAND_LOOKALIKE",
     "ADDRESS_SCAM_WORDING",
     "REP_DOMAIN_IP_LITERAL"
   ]);

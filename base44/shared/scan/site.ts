@@ -71,7 +71,7 @@ function pickSecurityHeaders(headers) {
  * was actually observable (address, transport, response headers).
  */
 function buildLimitedScan(page, wall, targetHost, trust, popularity) {
-  const vendor = wall.vendor || "the site";
+  const vendor = wall.vendor || "The site's own";
   const httpsWorked = page.url.startsWith("https:") && page.status > 0;
   const finding = {
     id: "SEC_BOT_WALL",
@@ -154,7 +154,9 @@ function buildLimitedScan(page, wall, targetHost, trust, popularity) {
     trust: trustSummary(trust, httpsWorked),
     botWall: { blocked: true, vendor, status: page.status, reason: wall.reason || "" },
     kbVersion: metadata.version,
-    analysis: { trackers: [], scripts: {}, forms: {}, iframes: {}, browser: { status: "skipped" } }
+    // Arrays, not empty objects: the report builder iterates these, and a
+    // challenge page has nothing to put in them.
+    analysis: { trackers: [], scripts: null, forms: [], iframes: [], browser: { status: "skipped" } }
   };
 }
 
@@ -242,7 +244,17 @@ export async function runFullScan(targetInput, options = {}) {
 
   // A name is chosen on purpose: bait wording in the address ("free-iphone",
   // "claim-prize") is decisive on its own, however ordinary the page looks.
-  const addressMatches = matchSusKeywords(page.url);
+  // Only the name and the path are chosen by the site owner. A query string is
+  // often the visitor's own words, so a search for "free prize winner" is not
+  // read as the site's own bait wording.
+  let addressForKeywords = page.url;
+  try {
+    const parsed = new URL(page.url);
+    addressForKeywords = parsed.origin + parsed.pathname;
+  } catch {
+    // keep the raw address
+  }
+  const addressMatches = matchSusKeywords(addressForKeywords);
   if (addressMatches.length > 0) {
     const bait = formatSusMatches(addressMatches);
     allFindings.push({
