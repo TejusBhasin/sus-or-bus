@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+# The Internet Archive is welcome to keep copies of these pages.
+User-agent: ia_archiver
+Allow: /
+
+Sitemap: https://susorbus.com/sitemap.xml

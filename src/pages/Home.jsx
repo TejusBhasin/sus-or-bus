@@ -175,6 +175,29 @@ export default function Home() {
               uploadKey={inputType === 'image' ? 'upload_image' : 'upload_doc'}
               typesKey={inputType === 'image' ? 'image_types' : 'doc_types'}
             />
+          ) : inputType === 'url' ? (
+            // A real URL field: the browser offers its address suggestions
+            // here, which a multi-line box never gets.
+            <input
+              type="url"
+              name="url"
+              autoComplete="url"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="go"
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder={t(activeType?.placeholderKey)}
+              className="w-full h-12 rounded-lg border border-border bg-background/60 px-3 text-foreground placeholder:text-muted-foreground font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAnalyze();
+                }
+              }}
+            />
           ) : (
             <Textarea
               value={content}

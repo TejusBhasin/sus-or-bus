@@ -51,9 +51,10 @@ export function detectInputType(raw) {
   const text = String(raw || '').trim();
   if (!text) return 'text';
 
-  // A bare address is always a site check.
-  if (/^https?:\/\/\S+$/i.test(text)) return 'url';
-  if (!/\s/.test(text) && /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(text)) return 'url';
+  // A bare address is always a site check. The scheme alone counts too, so
+  // typing "https://" does not get reclassified as text halfway through.
+  if (/^https?:(\/\/?)?[^\s]*$/i.test(text)) return 'url';
+  if (!/\s/.test(text) && /^(?:www\.)?[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(text)) return 'url';
 
   const codeScore = score(text, CODE_SIGNALS);
   const emailScore = score(text, EMAIL_SIGNALS);
