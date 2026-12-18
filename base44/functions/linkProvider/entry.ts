@@ -15,6 +15,7 @@ export default async function(req) {
     }
     const body = await req.json().catch(() => ({}));
     const token = String(body.token || '');
+    // Display label only, exactly as in platformSignIn: it grants nothing.
     const provider = ['google', 'microsoft', 'apple'].includes(body.provider) ? String(body.provider) : 'provider';
 
     const account = await findAccountByToken(base44, token);

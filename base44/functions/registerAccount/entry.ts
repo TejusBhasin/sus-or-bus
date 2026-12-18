@@ -14,27 +14,15 @@ export default async function(req) {
 
     const existing = await findAccountByEmail(base44, email);
 
-    // An account first created by a social sign-in has no password yet.
-    // Choosing a password here gives that same account email + password
-    // sign-in, so one email always means one account.
-    if (existing && existing.has_password === false) {
-      const salt = makeSalt();
-      const token = makeToken();
-      await base44.asServiceRole.entities.ExtensionAccount.update(existing.id, {
-        password_salt: salt,
-        password_hash: await hashPassword(password, salt),
-        token,
-        has_password: true
-      });
-      return Response.json({
-        token,
-        email,
-        whitelist: existing.whitelist || [],
-        blacklist: existing.blacklist || []
-      });
+    // An account that already exists is never touched from here. Registration
+    // proves nothing about who is asking: writing a password onto an existing
+    // account and handing back its token let anyone who typed a victim's email
+    // take that account over. Setting a password on an account created by a
+    // provider sign-in happens on the account page, with that account's own
+    // session token (setAccountPassword), never from a bare email.
+    if (existing) {
+      return Response.json({ error: 'An account with this email already exists — sign in instead' }, { status: 409 });
     }
-
-    if (existing) return Response.json({ error: 'An account with this email already exists — sign in instead' }, { status: 409 });
 
     const salt = makeSalt();
     const token = makeToken();

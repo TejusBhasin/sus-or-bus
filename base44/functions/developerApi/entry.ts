@@ -20,8 +20,9 @@ import { findAccountByToken, isBlockedEmail } from '../../shared/accountAuth.ts'
 //   { "action": "scan",       "yeskey": "...", "type": "url" | "text" | "email", "content": "..." }
 //
 // A yeskey belongs to a Sus or Bus account, never to a bare email: the account
-// must exist and must have Google connected (created with Google, or Google
-// linked to it later). The key is shown once, when it is made; after that the
+// must exist, and the key only works once the site owner approves it — no
+// provider label a caller claims about itself is treated as proof of anything.
+// The key is shown once, when it is made; after that the
 // owner regenerates it instead of signing up again. 1000 checks a calendar
 // month. The scan itself is
 // the app's own deterministic engine: this endpoint validates the key and then
@@ -48,10 +49,6 @@ function accountEmail(account) {
   return String((account && account.email) || '').trim().toLowerCase();
 }
 
-function hasGoogle(account) {
-  return ((account && account.linked_identities) || []).some((i) => i && i.provider === 'google');
-}
-
 async function findKey(base44, account) {
   const byId = await base44.asServiceRole.entities.ApiKey.filter({ account_id: account.id }, '-created_date', 1);
   const rows = Array.isArray(byId) ? byId : [];
@@ -71,12 +68,6 @@ async function keyAccount(base44, body) {
   if (isBlockedEmail(email)) {
     return { status: 403, error: 'This address is not allowed to use Sus or Bus.' };
   }
-  if (!hasGoogle(account)) {
-    return {
-      status: 403,
-      error: 'A yeskey needs Google connected to the account. Sign in with Google, or connect Google on your account page.'
-    };
-  }
   return { account, email };
 }
 
@@ -89,8 +80,8 @@ async function status(base44, body) {
   return Response.json({
     signed_in: true,
     email: found.email,
-    google: true,
     has_key: !!key,
+    approved: key ? key.approved === true : false,
     active: key ? key.active !== false : false,
     invalidated_reason: (key && key.invalidated_reason) || '',
     plan: key ? plan(key) : plan(null)
@@ -115,6 +106,10 @@ async function createKey(base44, body) {
     account_id: found.account.id,
     yeskey,
     active: true,
+    // A new key is not usable until the site owner approves it: that approval
+    // is the gate, since anything the caller says about its own identity can
+    // be forged.
+    approved: false,
     checks_used: 0,
     period: currentPeriod()
   });
@@ -124,8 +119,10 @@ async function createKey(base44, body) {
     email: found.email,
     yeskey: (record && record.yeskey) || yeskey,
     key_length: YESKEY_LENGTH,
+    approved: false,
     plan: plan(record),
-    message: 'This is the only time the key is shown. Save it now.',
+    message:
+      'This is the only time the key is shown. Save it now. It starts working once the site owner approves it.',
     docs: DOCS_URL
   });
 }
@@ -208,16 +205,16 @@ async function scan(base44, req, body) {
     );
   }
 
-  const access = await enforceApiAccess(req, base44, { yeskey }, { count: true });
+  // Validated here without counting, then forwarded with the key itself: the
+  // scanner's own gate is what counts the check, exactly once.
+  const access = await enforceApiAccess(req, base44, { yeskey }, { count: false });
   if (!access.ok) return refused(access);
 
   let res;
   try {
     res = await fetch(SCAN_ENDPOINT, {
       method: 'POST',
-      // The scanner sees this as the app calling itself, so the check is
-      // counted once, here, and not a second time downstream.
-      headers: { 'Content-Type': 'application/json', Origin: 'https://susorbus.com' },
+      headers: { 'Content-Type': 'application/json', 'x-yeskey': yeskey },
       body: JSON.stringify({ inputType: type, content }),
       signal: AbortSignal.timeout(60000)
     });
@@ -243,7 +240,7 @@ async function scan(base44, req, body) {
     points: Array.isArray(data.points) ? data.points : [],
     details: data.details || null,
     report_id: data.reportId || null,
-    usage: { limit: MONTHLY_LIMIT, remaining: access.remaining }
+    usage: { limit: MONTHLY_LIMIT, remaining: Math.max(0, Number(access.remaining ?? 1) - 1) }
   });
 }
 

@@ -14,11 +14,13 @@ async function call(payload) {
   return data;
 }
 
-// A yeskey belongs to a Sus or Bus account that has Google connected, and is
-// only created here while signed in. The key is shown once, right when it is
-// made; after that the owner regenerates it instead of signing up again.
+// A yeskey belongs to a Sus or Bus account and is only created here while
+// signed in. It does not work until the site owner approves it: approval, not
+// a provider label a client claims, is what lets a key through. The key is
+// shown once, right when it is made; after that the owner regenerates it
+// instead of signing up again.
 export default function YeskeyPanel() {
-  const [phase, setPhase] = useState('loading'); // loading | signed-out | no-google | ready
+  const [phase, setPhase] = useState('loading'); // loading | signed-out | ready
   const [status, setStatus] = useState(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -42,7 +44,7 @@ export default function YeskeyPanel() {
     try {
       const data = await call({ action: 'status', token: session.token });
       setStatus(data);
-      setPhase(data.google ? 'ready' : 'no-google');
+      setPhase('ready');
     } catch (err) {
       setStatus(null);
       setPhase('signed-out');
@@ -121,8 +123,8 @@ export default function YeskeyPanel() {
     return shell(
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground leading-relaxed">
-          A yeskey is issued to a Sus or Bus account, not to a bare email. Sign in here with Google to create one —
-          that is the only sign-in a key is issued for.
+          A yeskey is issued to a Sus or Bus account, not to a bare email. Sign in here to request one. A new key
+          starts working once the site owner approves it.
         </p>
         <ProviderButtons onPick={pickProvider} busy={providerBusy} />
         <p className="text-xs text-muted-foreground leading-relaxed">
@@ -132,24 +134,6 @@ export default function YeskeyPanel() {
           </Link>{' '}
           and come back here.
         </p>
-      </div>
-    );
-  }
-
-  if (phase === 'no-google') {
-    return shell(
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          <span className="font-mono text-foreground">{status?.email}</span> is signed in, but Google is not connected
-          to it. A yeskey is only issued to an account with Google connected.
-        </p>
-        <Button asChild className="w-full sm:w-auto">
-          <Link to="/account">Connect Google on your account</Link>
-        </Button>
-        <Button variant="ghost" size="sm" onClick={load} className="text-muted-foreground">
-          <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-          I connected it — check again
-        </Button>
       </div>
     );
   }
@@ -179,6 +163,9 @@ export default function YeskeyPanel() {
           This is the only time the key is shown. Save it now — to get a new one you regenerate, and the old key stops
           working the moment you do.
         </p>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          Your key stays inactive until the site owner approves it. Checks sent before that are refused, not counted.
+        </p>
         <Button type="button" variant="ghost" size="sm" onClick={() => setIssued(null)} className="text-muted-foreground">
           Done
         </Button>
@@ -189,8 +176,8 @@ export default function YeskeyPanel() {
   return shell(
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground leading-relaxed">
-        Signed in as <span className="font-mono text-foreground">{status?.email}</span> with Google connected. A key
-        gets 1000 checks a month, free.
+        Signed in as <span className="font-mono text-foreground">{status?.email}</span>. A key gets 1000 checks a
+        month, free, and starts working once the site owner approves it.
       </p>
 
       {status?.has_key ? (
@@ -198,11 +185,13 @@ export default function YeskeyPanel() {
           <div className="rounded-xl border border-border bg-background/60 p-4">
             <p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">your key</p>
             <p className="mt-1 text-sm text-foreground">
-              {status.active
-                ? `Active — ${status.plan?.remaining ?? 0} of ${status.plan?.limit ?? 1000} checks left this month.`
-                : status.invalidated_reason
-                  ? 'This key was invalidated.'
-                  : 'This key was turned off by the site owner.'}
+              {!status.approved
+                ? 'Waiting for the site owner to approve it.'
+                : status.active
+                  ? `Active — ${status.plan?.remaining ?? 0} of ${status.plan?.limit ?? 1000} checks left this month.`
+                  : status.invalidated_reason
+                    ? 'This key was invalidated.'
+                    : 'This key was turned off by the site owner.'}
             </p>
             <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
               The key itself is never shown again. If you lost it, regenerate: the old key dies immediately.

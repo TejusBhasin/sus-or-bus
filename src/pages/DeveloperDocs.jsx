@@ -64,7 +64,7 @@ const USAGE_EXAMPLE = `curl -X POST ${ENDPOINT} \\
 
 const ACTIONS = [
   { name: 'status', body: '{ token }', result: 'Whether the signed-in account has a key, and its quota.' },
-  { name: 'create', body: '{ token }', result: 'A new yeskey, shown once. Needs Google connected to the account.' },
+  { name: 'create', body: '{ token }', result: 'A new yeskey, shown once. It works once the site owner approves it.' },
   { name: 'regenerate', body: '{ token }', result: 'A replacement yeskey, shown once. The old one dies immediately.' },
   { name: 'usage', body: '{ yeskey }', result: 'Checks used, checks left and when the counter resets.' },
   { name: 'scan', body: '{ yeskey, type, content }', result: 'Verdict, score, points and a report id.' }
@@ -73,7 +73,7 @@ const ACTIONS = [
 const ERRORS = [
   { code: '400', meaning: 'The body was not JSON, the type is not url / text / email, or content is missing.' },
   { code: '401', meaning: 'No yeskey was sent, the account session is missing, or the request came from outside the app.' },
-  { code: '403', meaning: 'The yeskey is wrong, turned off, invalidated, or the account has no Google connected.' },
+  { code: '403', meaning: 'The yeskey is wrong, turned off, invalidated, or not approved yet.' },
   { code: '409', meaning: 'The account already has a yeskey. Regenerate it instead of creating another.' },
   { code: '429', meaning: 'The key has used its 1000 checks for this month.' }
 ];
@@ -110,8 +110,8 @@ export default function DeveloperDocs() {
           <h1 className="text-3xl font-semibold tracking-tight text-foreground">Sus or Bus API</h1>
           <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
             One endpoint that answers whether a website, a message or an email looks safe. Same deterministic engine the
-            app and the browser extension run, no AI in the decision. Sign in with Google, create a yeskey, and call it
-            from anything.
+            app and the browser extension run, no AI in the decision. Sign in, request a yeskey, and call it from
+            anything once the site owner has approved it.
           </p>
         </header>
 
@@ -157,9 +157,9 @@ export default function DeveloperDocs() {
         <Section icon={ShieldCheck} eyebrow="keys and limits" title="What a yeskey is">
           <ul className="space-y-3 text-sm text-muted-foreground leading-relaxed">
             <li>
-              <span className="text-foreground">An account, not an email.</span> A key is issued to a Sus or Bus account,
-              and only to one with Google connected — created with Google, or Google linked to it later. It is created
-              only while signed in on this page; email-only accounts cannot get one.
+              <span className="text-foreground">An account, not an email.</span> A key is issued to a Sus or Bus account
+              and is requested only while signed in on this page. It does not work until the site owner approves it:
+              approval is the gate, because a label a client claims about itself can be forged.
             </li>
             <li>
               <span className="text-foreground">Shown once.</span> The key appears a single time, when it is created or
@@ -176,8 +176,7 @@ export default function DeveloperDocs() {
             </li>
             <li>
               <span className="text-foreground">The key lives with the account.</span> If the account is deleted the key
-              goes inactive for 30 days and is then invalidated. If Google is removed from the account the key is
-              invalidated at once.
+              goes inactive for 30 days and is then invalidated. Withdrawing approval stops it immediately.
             </li>
             <li>
               <span className="text-foreground">The owner can switch a key off.</span> A key turned off from the datasets

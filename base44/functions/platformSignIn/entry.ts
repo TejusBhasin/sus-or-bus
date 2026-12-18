@@ -35,6 +35,10 @@ export default async function(req) {
     if (!user || !user.email) {
       return Response.json({ error: 'Sign in with Google, Microsoft, or Apple first' }, { status: 401 });
     }
+    // This label is what the client says it signed in with. It is kept for
+    // display only and is never proof of anything: the platform session proves
+    // the email, not which provider issued it. No privilege (a yeskey, an
+    // approval, an owner tool) may ever be derived from it.
     const provider = ['google', 'microsoft', 'apple'].includes(body.provider) ? String(body.provider) : 'provider';
 
     const email = String(user.email).trim().toLowerCase();

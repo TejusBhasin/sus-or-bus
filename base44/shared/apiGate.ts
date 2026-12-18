@@ -90,7 +90,9 @@ async function passCaller(base44: any, req: Request, body: any): Promise<boolean
   const max = Number(record.max_uses || PASS_MAX_USES);
   if (uses >= max) return false;
   try {
-    await base44.asServiceRole.entities.ScanPass.update(record.id, { uses: uses + 1 });
+    // $inc is applied by the database itself, so requests arriving together
+    // each spend a use instead of all reading the same count and overwriting it.
+    await base44.asServiceRole.entities.ScanPass.updateMany({ id: record.id }, { $inc: { uses: 1 } });
   } catch {
     // counting is best-effort; a spent pass still scanned
   }
@@ -159,12 +161,9 @@ async function accountStanding(base44: any, record: any): Promise<{ ok: boolean;
   // The account came back (for example a deletion that was undone).
   if (record.inactive_since) await save({ inactive_since: '' });
 
-  const hasGoogle = (account.linked_identities || []).some((i: any) => i && i.provider === 'google');
-  if (!hasGoogle) {
-    await save({ active: false, invalidated_at: now.toISOString(), invalidated_reason: 'google_removed' });
-    return { ok: false, error: 'This yeskey was invalidated because Google is no longer connected to its account.' };
-  }
-
+  // A provider label an account carries proves nothing: it is whatever the
+  // client said when it signed in. What a key depends on is the account still
+  // existing (checked above) and the site owner's approval (checked below).
   return { ok: true };
 }
 
@@ -184,9 +183,9 @@ export async function enforceApiAccess(
   req: Request,
   base44: any,
   body: any,
-  options: { count?: boolean; keysAllowed?: boolean } = {}
+  options: { count?: boolean; keysAllowed?: boolean; passesAllowed?: boolean } = {}
 ): Promise<ApiAccess> {
-  const { count = true, keysAllowed = true } = options;
+  const { count = true, keysAllowed = true, passesAllowed = true } = options;
   const headerKey = (req.headers.get('x-yeskey') || '').trim();
   const bodyKey = typeof body?.yeskey === 'string' ? body.yeskey.trim() : '';
   const yeskey = headerKey || bodyKey;
@@ -205,6 +204,18 @@ export async function enforceApiAccess(
     }
     const standing = await accountStanding(base44, record);
     if (!standing.ok) return { ok: false, status: 403, error: standing.error };
+
+    // The real gate on a key is the site owner approving it. Nothing the
+    // caller says about itself — least of all a provider label — is proof, so
+    // a key that was never approved does not work, whoever asked for it.
+    if (record.approved !== true) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'This yeskey is waiting for the site owner to approve it. It starts working once it is approved.'
+      };
+    }
+
     const period = currentPeriod();
     let used = record.period === period ? Number(record.checks_used || 0) : 0;
     if (used >= MONTHLY_LIMIT) {
@@ -218,11 +229,19 @@ export async function enforceApiAccess(
     if (count) {
       used += 1;
       try {
-        await base44.asServiceRole.entities.ApiKey.update(record.id, {
-          checks_used: used,
-          period,
-          last_used: new Date().toISOString()
-        });
+        if (record.period === period) {
+          // $inc again: simultaneous checks must not overwrite each other's count.
+          await base44.asServiceRole.entities.ApiKey.updateMany(
+            { id: record.id },
+            { $inc: { checks_used: 1 }, $set: { last_used: new Date().toISOString() } }
+          );
+        } else {
+          await base44.asServiceRole.entities.ApiKey.update(record.id, {
+            checks_used: 1,
+            period,
+            last_used: new Date().toISOString()
+          });
+        }
       } catch (e) {
         console.log('yeskey usage could not be saved:', String(e && e.message));
       }
@@ -231,7 +250,9 @@ export async function enforceApiAccess(
   }
 
   if (await tokenCaller(req, base44)) return { ok: true, mode: 'app' };
-  if (await passCaller(base44, req, body)) return { ok: true, mode: 'app' };
+  // Owner and app-only functions pass passesAllowed: false, so an anonymous
+  // scan pass can never reach them.
+  if (passesAllowed && (await passCaller(base44, req, body))) return { ok: true, mode: 'app' };
 
   return {
     ok: false,

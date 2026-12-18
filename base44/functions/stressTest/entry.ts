@@ -191,7 +191,8 @@ export default async function (req) {
     // Diagnostic tool: the app itself only (a session or a scan pass), never the public API.
     const access = await enforceApiAccess(req, createClientFromRequest(req), body, {
       count: false,
-      keysAllowed: false
+      keysAllowed: false,
+      passesAllowed: false
     });
     if (!access.ok) return refused(access);
     const mode = body.mode === 'random' ? 'random' : 'urls';
