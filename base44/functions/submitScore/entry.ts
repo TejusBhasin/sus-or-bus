@@ -1,4 +1,10 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { consume, ipOf } from '../../shared/rateLimit.ts';
+
+// The leaderboard takes scores from anyone, so one network may only post a
+// handful an hour: a real run takes minutes, a script takes none.
+const SCORES_PER_HOUR = 30;
+const HOUR_MS = 60 * 60 * 1000;
 
 // Public endpoint: the game is playable without an account, so the name is
 // screened here before it reaches the leaderboard. Records themselves are
@@ -74,6 +80,13 @@ export default async function(req) {
     }
 
     const base44 = createClientFromRequest(req);
+    const slot = await consume(base44, 'game-score', ipOf(req), SCORES_PER_HOUR, HOUR_MS);
+    if (!slot.ok) {
+      return Response.json(
+        { error: 'too_many_scores' },
+        { status: 429, headers: { 'Retry-After': String(slot.retryAfter) } }
+      );
+    }
     const record = await base44.asServiceRole.entities.GameScore.create({
       name: rawName,
       score: Math.round(score),

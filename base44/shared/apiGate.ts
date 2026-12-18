@@ -4,18 +4,25 @@
 // script cannot simply type:
 //   1. A developer holding a yeskey: a 5000-character alphanumeric key tied to
 //      one account, capped at 1000 checks a calendar month.
-//   2. A signed-in app user, or an extension account whose address a provider
-//      session has proved, with the token it was issued — checked against the
-//      account that token belongs to.
+//   2. A Sus or Bus account whose address a provider sign-in proved: the token
+//      that account was issued, sent in the Authorization header (the browser
+//      extension) or as `accountToken` in the body (the site's own pages).
 //   3. An anonymous visitor, on the public scan only, metered on the server
 //      per network per hour. No pass is issued: nothing a caller receives can
 //      be replayed here or used on any other function.
-// Origin, Referer and Sec-Fetch headers are NOT proof of anything: any HTTP
-// client can set them, so they never let a request in. Everything else is
-// refused with 401. A yeskey that is wrong, revoked or over quota is refused
-// too: the key is never ignored.
+//
+// A platform session is NOT proof. Anyone can register a plain app user and
+// hold a session, so a session alone never opens the scanner, the alternatives
+// lookup or the diagnostics: it only matters at platformSignIn, where a
+// verified platform identity is what marks the Sus or Bus account verified.
+// Origin, Referer and Sec-Fetch headers are not proof of anything either: any
+// HTTP client can set them. Everything else is refused with 401. A yeskey that
+// is wrong, revoked or over quota is refused too: the key is never ignored.
 
 import { findAccountByToken } from './accountAuth.ts';
+import { consume, ipOf } from './rateLimit.ts';
+
+export { ipOf };
 
 export const YESKEY_LENGTH = 5000;
 export const MONTHLY_LIMIT = 1000;
@@ -30,22 +37,6 @@ const HOUR_MS = 60 * 60 * 1000;
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
-// The network a request came from, as far as the edge can tell. Used only to
-// meter the free allowance of an unauthenticated visitor; nothing is granted
-// on it.
-export function ipOf(req: Request): string {
-  const headers = req.headers;
-  const direct = (headers.get('cf-connecting-ip') || headers.get('x-real-ip') || '').trim();
-  if (direct) return direct;
-  const forwarded = (headers.get('x-forwarded-for') || '').trim();
-  if (forwarded) {
-    const parts = forwarded.split(',').map((p) => p.trim()).filter(Boolean);
-    // the last hop is the one the edge saw, not whatever the caller wrote first
-    if (parts.length) return parts[parts.length - 1];
-  }
-  return '';
-}
-
 export function generateYeskey(): string {
   const bytes = new Uint8Array(YESKEY_LENGTH);
   crypto.getRandomValues(bytes);
@@ -58,86 +49,39 @@ export function currentPeriod(): string {
   return new Date().toISOString().slice(0, 7);
 }
 
-// A token the caller was actually issued: a browser extension's account token,
-// or a platform session. A made-up, expired or copied header matches nothing.
-async function tokenCaller(req: Request, base44: any): Promise<boolean> {
-  const raw = (req.headers.get('authorization') || '').trim();
-  if (!raw) return false;
-  const token = raw.replace(/^bearer\s+/i, '').trim();
-  if (token.length < 20) return false;
-  try {
-    const account = await findAccountByToken(base44, token);
-    // An account token is proof only once the account proved the address it
-    // signed up with. Registering any made-up email hands back a token, so an
-    // unverified account is treated exactly like a visitor who has none: it
-    // falls through to the metered path instead of being let in.
-    if (account && account.verified === true) return true;
-  } catch {
-    // not an extension account token; the platform session is tried next
-  }
-  try {
-    const user = await base44.auth.me();
-    if (user && user.id) return true;
-  } catch {
-    // no session on this request
+// A token the caller was actually issued. Only an account whose address a
+// provider sign-in proved counts: registering any made-up email hands back a
+// token, so an unverified account is treated exactly like a visitor who has
+// none, and a platform session is not accepted at all.
+async function tokenCaller(req: Request, base44: any, body: any): Promise<boolean> {
+  const header = (req.headers.get('authorization') || '').trim().replace(/^bearer\s+/i, '').trim();
+  const fromBody = typeof body?.accountToken === 'string' ? body.accountToken.trim() : '';
+  // Both are tried: the site's pages carry the platform session in the header
+  // and their account token in the body, the extension carries the account
+  // token in the header. Only a verified account token matches either.
+  const candidates = [header, fromBody].filter((t) => t && t.length >= 20);
+  for (const token of candidates) {
+    try {
+      const account = await findAccountByToken(base44, token);
+      if (account && account.verified === true) return true;
+    } catch {
+      // not this one: try the next
+    }
   }
   return false;
 }
 
 // The free allowance for one network, counted on the server in the hour the
-// scans actually happen. One row per network is kept and reset when its hour
-// is up, so the counter cannot grow without bound.
-//
-// Admission is a single conditional increment rather than a read followed by a
-// write: requests arriving together each take a slot from the database's own
-// counter, so they can never all read the same number and slip past the cap.
-type AnonAccess = { ok: boolean; status?: number; error?: string };
-
-async function anonScanCaller(base44: any, req: Request): Promise<AnonAccess> {
+// scans actually happen. Every request takes its slot before the window is
+// counted, so a burst cannot all read the same number and slip past the cap.
+async function anonScanCaller(base44: any, req: Request): Promise<{ ok: boolean; status?: number; error?: string }> {
   const ip = ipOf(req);
   // With no trustworthy address there is nothing to meter against, so the
   // request is refused instead of passing through uncounted.
   if (!ip) return { ok: false, status: 401, error: 'Sign in to Sus or Bus to continue.' };
 
-  const rows = base44.asServiceRole.entities.ScanPass;
-  const code = `ip:${ip}`;
-  const find = async () => {
-    const found = await rows.filter({ code }, '-created_date', 1);
-    return Array.isArray(found) ? found[0] : null;
-  };
-  const claim = () =>
-    rows.updateMany({ code, uses: { $lt: ANON_SCANS_PER_HOUR } }, { $inc: { uses: 1 } });
-  const now = Date.now();
-
-  let row = await find();
-  if (!row) {
-    try {
-      await rows.create({
-        code,
-        ip,
-        expires: new Date(now + HOUR_MS).toISOString(),
-        uses: 1,
-        max_uses: ANON_SCANS_PER_HOUR
-      });
-      return { ok: true };
-    } catch {
-      row = await find();
-    }
-  }
-
-  if (row && !(Date.parse(String(row.expires || '')) > now)) {
-    // The hour is up: this request opens the next window.
-    await rows.update(row.id, {
-      uses: 1,
-      expires: new Date(now + HOUR_MS).toISOString(),
-      max_uses: ANON_SCANS_PER_HOUR
-    });
-    return { ok: true };
-  }
-
-  const claimed = await claim();
-  if (claimed && Number(claimed.updated || 0) > 0) return { ok: true };
-
+  const slot = await consume(base44, 'anon-scan', ip, ANON_SCANS_PER_HOUR, HOUR_MS);
+  if (slot.ok) return { ok: true };
   return {
     ok: false,
     status: 429,
@@ -176,9 +120,8 @@ function invalidatedMessage(record: any) {
   return 'That yeskey has been turned off.';
 }
 
-// A yeskey only lives as long as the account behind it, and only while that
-// account has Google connected: a deleted account leaves the key inactive for
-// 30 days and then invalidates it, and removing Google invalidates it at once.
+// A yeskey only lives as long as the account behind it: a deleted account
+// leaves the key inactive for 30 days and then invalidates it.
 async function accountStanding(base44: any, record: any): Promise<{ ok: boolean; error?: string }> {
   const now = new Date();
   const save = (patch: any) =>
@@ -295,7 +238,7 @@ export async function enforceApiAccess(
     return { ok: true, mode: 'yeskey', remaining: MONTHLY_LIMIT - used, yeskey, record };
   }
 
-  if (await tokenCaller(req, base44)) return { ok: true, mode: 'app' };
+  if (await tokenCaller(req, base44, body)) return { ok: true, mode: 'app' };
 
   // Only the public scan endpoint asks for this. Every other function leaves
   // it off, so an unauthenticated caller cannot reach it at all.

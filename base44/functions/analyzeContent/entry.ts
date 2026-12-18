@@ -667,10 +667,16 @@ export default async function(req) {
     // A platform throttle is not a verdict. Writes are capped per minute, and
     // when that cap is hit mid-scan the honest answer is "try again", not a
     // saved SUS report that also echoes the platform's internal error text.
-    if (/rate limit exceeded|entity_update_bulk|entity_create_bulk|entity_bulk/i.test(message)) {
+    const status = Number((error && (error.status || (error.response && error.response.status))) || 0);
+    if (
+      status === 429 ||
+      /rate.?limit|too many requests|throttl|quota|entity_(create|update|delete|bulk)/i.test(message)
+    ) {
+      // A platform throttle is not a verdict. The visitor is told to come back
+      // rather than handed a SUS report that also echoes the internal error.
       return Response.json(
         { error: 'The scanner is busy right now. Try again in a minute.' },
-        { status: 429 }
+        { status: 429, headers: { 'Retry-After': '60' } }
       );
     }
     console.log('scan failed outright:', message);

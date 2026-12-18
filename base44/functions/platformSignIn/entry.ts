@@ -35,6 +35,12 @@ export default async function(req) {
     if (!user || !user.email) {
       return Response.json({ error: 'Sign in with Google, Microsoft, or Apple first' }, { status: 401 });
     }
+    // Only the platform's own record of a verified address may mark an account
+    // verified. The user record carries no provider field, so which provider
+    // issued the session cannot be read here and is never inferred from what
+    // the client claims; the platform's verification is the proof that exists.
+    // A service account is never a person.
+    const proven = user.is_verified === true && user.is_service !== true;
     // This label is what the client says it signed in with. It is kept for
     // display only and is never proof of anything: the platform session proves
     // the email, not which provider issued it. No privilege (a yeskey, an
@@ -58,14 +64,11 @@ export default async function(req) {
       );
       identities.push({ provider, email });
       const linkedEmails = [...new Set([...(existing.linked_emails || []), email])];
-      await base44.asServiceRole.entities.ExtensionAccount.update(existing.id, {
-        token,
-        // A platform session has verified this address, so the account is
-        // verified from now on and the scan gate stops metering it.
-        verified: true,
-        linked_identities: identities,
-        linked_emails: linkedEmails
-      });
+      const patch: any = { token, linked_identities: identities, linked_emails: linkedEmails };
+      // A verified platform identity is what stops the scan gate metering this
+      // account. An unverified one never sets the flag, and never clears it.
+      if (proven) patch.verified = true;
+      await base44.asServiceRole.entities.ExtensionAccount.update(existing.id, patch);
       return Response.json({
         token,
         email: existing.email,
@@ -91,7 +94,7 @@ export default async function(req) {
       whitelist: [],
       blacklist: [],
       has_password: false,
-      verified: true,
+      verified: proven,
       linked_identities: [{ provider, email }],
       linked_emails: [email]
     });

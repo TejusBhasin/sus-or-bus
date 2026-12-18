@@ -1,0 +1,44 @@
+{
+  "name": "RateLimit",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "Bucket and network a slot belongs to, e.g. anon-scan:203.0.113.4"
+    },
+    "bucket": {
+      "type": "string",
+      "description": "Which endpoint took the slot: anon-scan, report-read, report-stats, game-score or register"
+    },
+    "expires": {
+      "type": "string",
+      "description": "ISO timestamp when the slot leaves its window"
+    }
+  },
+  "required": [
+    "key",
+    "bucket"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

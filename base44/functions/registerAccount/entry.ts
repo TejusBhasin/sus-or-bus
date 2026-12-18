@@ -1,10 +1,23 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { isEmail, isBlockedEmail, makeSalt, makeToken, hashPassword, issueRecoveryCode, findAccountByEmail } from '../../shared/accountAuth.ts';
+import { consume, ipOf } from '../../shared/rateLimit.ts';
+
+// Registration needs no proof of anything, so it is metered per network: a
+// person signs up once, and an account farm is what a burst looks like.
+const REGISTRATIONS_PER_HOUR = 20;
+const HOUR_MS = 60 * 60 * 1000;
 
 export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
     const body = await req.json();
+    const slot = await consume(base44, 'register', ipOf(req), REGISTRATIONS_PER_HOUR, HOUR_MS);
+    if (!slot.ok) {
+      return Response.json(
+        { error: 'Too many sign-ups from this network. Try again in a little while.' },
+        { status: 429, headers: { 'Retry-After': String(slot.retryAfter) } }
+      );
+    }
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
 

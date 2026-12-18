@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.67';
+import { consume, ipOf } from '../../shared/rateLimit.ts';
 
 // Reads saved reports for the app's own screens.
 //
@@ -15,6 +16,20 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.67';
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const MAX_IDS = 200;
+
+// This endpoint is the one door to reports and needs no account, so it is
+// metered per network: a share link is opened by people, and an id is 24 random
+// characters that no one can walk through.
+const READS_PER_HOUR = 300;
+const STATS_PER_HOUR = 120;
+const HOUR_MS = 60 * 60 * 1000;
+
+function tooMany(retryAfter: number) {
+  return Response.json(
+    { report: null, reports: [], error: 'Too many report requests from this network. Try again shortly.' },
+    { status: 429, headers: { 'Retry-After': String(retryAfter) } }
+  );
+}
 
 function cleanIds(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -33,7 +48,11 @@ export default async function (req: Request): Promise<Response> {
     const body = await req.json().catch(() => ({}));
     const reports = base44.asServiceRole.entities.Report;
 
+    const ip = ipOf(req);
+
     if (body?.action === 'stats') {
+      const slot = await consume(base44, 'report-stats', ip, STATS_PER_HOUR, HOUR_MS);
+      if (!slot.ok) return tooMany(slot.retryAfter);
       const res = await reports.aggregate({
         groupBy: 'verdict',
         dateBucket: { field: 'created_date', unit: 'day' },
@@ -41,6 +60,9 @@ export default async function (req: Request): Promise<Response> {
       });
       return Response.json({ rows: (res && res.rows) || [] });
     }
+
+    const slot = await consume(base44, 'report-read', ip, READS_PER_HOUR, HOUR_MS);
+    if (!slot.ok) return tooMany(slot.retryAfter);
 
     const single = typeof body?.id === 'string' ? body.id.trim() : '';
     if (single) {
