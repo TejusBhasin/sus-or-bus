@@ -187,9 +187,10 @@ export default function DeveloperDocs() {
               invalidated key gets 403, and an exhausted one gets 429. Nothing is checked until the key passes.
             </li>
             <li>
-              <span className="text-foreground">The app itself does not need a key.</span> The site and the browser
-              extensions fetch a short-lived scan pass before each check instead. Everything else, including a plain
-              curl, must send a yeskey.
+              <span className="text-foreground">The app itself does not need a key.</span> A signed-in visitor's
+              session, or the browser extension's own account, is enough. A visitor who is not signed in can still
+              check a website, pasted text or an email, metered per network at 60 checks an hour; anything else,
+              including a plain curl, must send a yeskey.
             </li>
             <li>
               <span className="text-foreground">Types.</span> The public API checks websites (

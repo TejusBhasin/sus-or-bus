@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Loader2, ExternalLink, ShieldCheck } from 'lucide-react';
 import { gatedInvoke } from '@/lib/appPass';
 
@@ -15,8 +16,10 @@ export default function AlternativesCard({ url, context }) {
       setAlts(res.data?.alternatives || []);
       setPurpose(res.data?.purpose || '');
       setState('done');
-    } catch {
-      setState('error');
+    } catch (err) {
+      // 401 means the lookup itself needs a signed-in account; anything else
+      // is a temporary failure worth another try.
+      setState(err?.response?.status === 401 ? 'locked' : 'error');
     }
   };
 
@@ -39,6 +42,16 @@ export default function AlternativesCard({ url, context }) {
           <Loader2 className="w-4 h-4 animate-spin" />
           Working out what this site offers and who does it properly…
         </div>
+      )}
+
+      {state === 'locked' && (
+        <p className="text-sm text-muted-foreground">
+          Safer alternatives are looked up for signed-in accounts.{' '}
+          <Link to="/login" className="text-indigo-500 dark:text-indigo-400 hover:underline">
+            Sign in
+          </Link>{' '}
+          to see them.
+        </p>
       )}
 
       {state === 'error' && (

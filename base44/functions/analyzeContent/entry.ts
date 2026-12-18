@@ -31,8 +31,9 @@ import {
 // Every scan runs fresh: the deterministic engine costs no AI credits, so
 // there is no shared cache — a site checked minutes ago is checked again.
 
-// The gate below accepts a yeskey, a real session or extension token, or a
-// short-lived scan pass. Browser headers are never accepted as proof.
+// The gate below accepts a yeskey, a real session or extension token, or an
+// unauthenticated visitor metered per network. Browser headers are never
+// accepted as proof.
 const PAGE_MAX_BYTES = 50000;
 // Ceiling on pasted text: a whole mailbox export must not hold the scanner.
 const MAX_TEXT_CHARS = 60000;
@@ -84,6 +85,8 @@ function blockedSummaries(scan) {
 }
 
 const VALID_INPUT_TYPES = ['url', 'html', 'code', 'email', 'text', 'terms', 'document', 'image'];
+// What a caller who is not signed in may check.
+const PUBLIC_INPUT_TYPES = ['url', 'text', 'email'];
 const TEXTUAL_CONTENT_RE = /text\/|json|csv|markdown|xml/i;
 
 function emptyDetails() {
@@ -113,13 +116,27 @@ export default async function(req) {
     } catch {
       return Response.json({ error: 'The request body was not valid JSON' }, { status: 400 });
     }
-    // Access gate: the app's own pages and extensions get through, and every
-    // other caller needs a yeskey, which is validated here and has this check
-    // counted against its 1000-a-month quota.
-    const access = await enforceApiAccess(req, base44, body);
+    // Access gate: a signed-in session or an extension's token gets through, a
+    // developer's yeskey is validated here and counted against its quota, and
+    // a visitor with neither is metered per network for the public kinds only.
+    const access = await enforceApiAccess(req, base44, body, { anonymous: true });
     if (!access.ok) return refused(access);
 
     const inputType = body.inputType;
+    // Without a signed-in session only the three public kinds are reachable:
+    // HTML, source code, policy documents and image uploads stay in the app.
+    // A developer key is held to the same public set the docs promise.
+    if (access.mode !== 'app' && !PUBLIC_INPUT_TYPES.includes(inputType)) {
+      return Response.json(
+        {
+          error:
+            access.mode === 'yeskey'
+              ? 'The public API checks websites, text and emails only.'
+              : 'Sign in to check HTML, source code, policy documents or images.'
+        },
+        { status: 403 }
+      );
+    }
     const rawContent = (body.content || '').trim();
     // Pasted mail often arrives percent-encoded ("%20", "%0A"). Markup and
     // source code keep their escapes, since there they are part of the code.

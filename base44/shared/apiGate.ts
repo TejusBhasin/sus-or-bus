@@ -6,12 +6,13 @@
 //      one account, capped at 1000 checks a calendar month.
 //   2. A signed-in app user or a browser extension, with the token it was
 //      issued — checked against the account that token belongs to.
-//   3. An anonymous visitor's browser, with a short-lived scan pass minted by
-//      the scanPass function.
+//   3. An anonymous visitor, on the public scan only, metered on the server
+//      per network per hour. No pass is issued: nothing a caller receives can
+//      be replayed here or used on any other function.
 // Origin, Referer and Sec-Fetch headers are NOT proof of anything: any HTTP
 // client can set them, so they never let a request in. Everything else is
-// refused with 401 and pointed at the docs. A yeskey that is wrong, revoked or
-// over quota is refused too: the key is never ignored.
+// refused with 401. A yeskey that is wrong, revoked or over quota is refused
+// too: the key is never ignored.
 
 import { findAccountByToken } from './accountAuth.ts';
 
@@ -19,16 +20,18 @@ export const YESKEY_LENGTH = 5000;
 export const MONTHLY_LIMIT = 1000;
 export const DOCS_URL = 'https://susorbus.com/developers';
 
-// A scan pass: how long it lasts, how many scans it allows, and how many
-// passes one network may mint in an hour.
-export const PASS_MINUTES = 20;
-export const PASS_MAX_USES = 25;
-export const PASSES_PER_HOUR = 20;
+// Free checks one network gets in a rolling hour. This is the only way an
+// unauthenticated caller reaches the scanner, and it is counted where the work
+// happens, so there is no token to mint, copy or replay.
+export const ANON_SCANS_PER_HOUR = 60;
+
+const HOUR_MS = 60 * 60 * 1000;
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
 // The network a request came from, as far as the edge can tell. Used only to
-// cap how many scan passes one network may mint; nothing is granted on it.
+// meter the free allowance of an unauthenticated visitor; nothing is granted
+// on it.
 export function ipOf(req: Request): string {
   const headers = req.headers;
   const direct = (headers.get('cf-connecting-ip') || headers.get('x-real-ip') || '').trim();
@@ -76,27 +79,65 @@ async function tokenCaller(req: Request, base44: any): Promise<boolean> {
   return false;
 }
 
-// A pass minted by scanPass: unexpired, and not yet spent.
-async function passCaller(base44: any, req: Request, body: any): Promise<boolean> {
-  const headerPass = (req.headers.get('x-scan-pass') || '').trim();
-  const bodyPass = typeof body?.pass === 'string' ? body.pass.trim() : '';
-  const code = headerPass || bodyPass;
-  if (!code) return false;
-  const found = await base44.asServiceRole.entities.ScanPass.filter({ code }, '-created_date', 1);
-  const record = Array.isArray(found) ? found[0] : null;
-  if (!record) return false;
-  if (!(Date.parse(String(record.expires || '')) > Date.now())) return false;
-  const uses = Number(record.uses || 0);
-  const max = Number(record.max_uses || PASS_MAX_USES);
-  if (uses >= max) return false;
-  try {
-    // $inc is applied by the database itself, so requests arriving together
-    // each spend a use instead of all reading the same count and overwriting it.
-    await base44.asServiceRole.entities.ScanPass.updateMany({ id: record.id }, { $inc: { uses: 1 } });
-  } catch {
-    // counting is best-effort; a spent pass still scanned
+// The free allowance for one network, counted on the server in the hour the
+// scans actually happen. One row per network is kept and reset when its hour
+// is up, so the counter cannot grow without bound.
+//
+// Admission is a single conditional increment rather than a read followed by a
+// write: requests arriving together each take a slot from the database's own
+// counter, so they can never all read the same number and slip past the cap.
+type AnonAccess = { ok: boolean; status?: number; error?: string };
+
+async function anonScanCaller(base44: any, req: Request): Promise<AnonAccess> {
+  const ip = ipOf(req);
+  // With no trustworthy address there is nothing to meter against, so the
+  // request is refused instead of passing through uncounted.
+  if (!ip) return { ok: false, status: 401, error: 'Sign in to Sus or Bus to continue.' };
+
+  const rows = base44.asServiceRole.entities.ScanPass;
+  const code = `ip:${ip}`;
+  const find = async () => {
+    const found = await rows.filter({ code }, '-created_date', 1);
+    return Array.isArray(found) ? found[0] : null;
+  };
+  const claim = () =>
+    rows.updateMany({ code, uses: { $lt: ANON_SCANS_PER_HOUR } }, { $inc: { uses: 1 } });
+  const now = Date.now();
+
+  let row = await find();
+  if (!row) {
+    try {
+      await rows.create({
+        code,
+        ip,
+        expires: new Date(now + HOUR_MS).toISOString(),
+        uses: 1,
+        max_uses: ANON_SCANS_PER_HOUR
+      });
+      return { ok: true };
+    } catch {
+      row = await find();
+    }
   }
-  return true;
+
+  if (row && !(Date.parse(String(row.expires || '')) > now)) {
+    // The hour is up: this request opens the next window.
+    await rows.update(row.id, {
+      uses: 1,
+      expires: new Date(now + HOUR_MS).toISOString(),
+      max_uses: ANON_SCANS_PER_HOUR
+    });
+    return { ok: true };
+  }
+
+  const claimed = await claim();
+  if (claimed && Number(claimed.updated || 0) > 0) return { ok: true };
+
+  return {
+    ok: false,
+    status: 429,
+    error: 'Too many checks from this network in the last hour. Sign in to keep checking.'
+  };
 }
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -171,7 +212,7 @@ export type ApiAccess = {
   ok: boolean;
   status?: number;
   error?: string;
-  mode?: 'app' | 'yeskey';
+  mode?: 'app' | 'yeskey' | 'anon';
   remaining?: number;
   yeskey?: string;
   record?: any;
@@ -183,9 +224,9 @@ export async function enforceApiAccess(
   req: Request,
   base44: any,
   body: any,
-  options: { count?: boolean; keysAllowed?: boolean; passesAllowed?: boolean } = {}
+  options: { count?: boolean; keysAllowed?: boolean; anonymous?: boolean } = {}
 ): Promise<ApiAccess> {
-  const { count = true, keysAllowed = true, passesAllowed = true } = options;
+  const { count = true, keysAllowed = true, anonymous = false } = options;
   const headerKey = (req.headers.get('x-yeskey') || '').trim();
   const bodyKey = typeof body?.yeskey === 'string' ? body.yeskey.trim() : '';
   const yeskey = headerKey || bodyKey;
@@ -250,15 +291,16 @@ export async function enforceApiAccess(
   }
 
   if (await tokenCaller(req, base44)) return { ok: true, mode: 'app' };
-  // Owner and app-only functions pass passesAllowed: false, so an anonymous
-  // scan pass can never reach them.
-  if (passesAllowed && (await passCaller(base44, req, body))) return { ok: true, mode: 'app' };
 
-  return {
-    ok: false,
-    status: 401,
-    error: 'A yeskey is required. Create a free key (1000 checks a month) in the developer docs.'
-  };
+  // Only the public scan endpoint asks for this. Every other function leaves
+  // it off, so an unauthenticated caller cannot reach it at all.
+  if (anonymous) {
+    const anon = await anonScanCaller(base44, req);
+    if (anon.ok) return { ok: true, mode: 'anon' };
+    return { ok: false, status: anon.status || 429, error: anon.error };
+  }
+
+  return { ok: false, status: 401, error: 'Sign in to Sus or Bus to continue.' };
 }
 
 // The response body every refused call gets, so a developer sees one shape.

@@ -188,11 +188,11 @@ async function runFuzz() {
 export default async function (req) {
   try {
     const body = await req.json().catch(() => ({}));
-    // Diagnostic tool: the app itself only (a session or a scan pass), never the public API.
+    // Diagnostic tool: the app itself only (a session or an extension token),
+    // never the public API and never an anonymous caller.
     const access = await enforceApiAccess(req, createClientFromRequest(req), body, {
       count: false,
-      keysAllowed: false,
-      passesAllowed: false
+      keysAllowed: false
     });
     if (!access.ok) return refused(access);
     const mode = body.mode === 'random' ? 'random' : 'urls';
