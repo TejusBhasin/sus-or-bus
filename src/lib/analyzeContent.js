@@ -19,5 +19,9 @@ export async function analyzeContent(payload) {
   if (!lastError?.response) {
     throw new Error("Couldn't reach the server. Check your connection and try again.");
   }
+  // The server's own sentence is what the visitor can act on ("try again in a
+  // minute", "sign in to check HTML"), so it is what gets shown.
+  const serverMessage = lastError.response?.data?.error;
+  if (serverMessage) throw new Error(serverMessage);
   throw lastError;
 }

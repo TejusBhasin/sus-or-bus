@@ -1,19 +1,18 @@
 // The ONLY module in the dashboard that talks to a backend. To migrate the
 // dashboard elsewhere, replace the body of loadScanStats() with a call to
 // your own storage — the components consume the plain object it returns.
-import { base44 } from '@/api/base44Client';
+import { invoke } from '@/lib/backend';
 
 // Summarizes saved verdicts per day, per verdict, plus the average score —
-// one server-side aggregation, no per-record reads, no AI, no credits.
+// one server-side aggregation, no per-record reads, no AI, no credits. Reports
+// are admin-only in the database, so the counts come from the function that
+// serves them: it returns the aggregate rows and never report content.
 export async function loadScanStats() {
-  const res = await base44.entities.Report.aggregate({
-    groupBy: 'verdict',
-    dateBucket: { field: 'created_date', unit: 'day' },
-    avg: 'score'
-  });
+  const res = await invoke('getReport', { action: 'stats' });
+  const rows = res?.data?.rows || [];
 
   const byDay = new Map();
-  for (const row of res.rows || []) {
+  for (const row of rows) {
     const date = String(row.created_date || '').slice(0, 10);
     if (!date) continue;
     if (!byDay.has(date)) byDay.set(date, { date, bus: 0, sus: 0, scoreSum: 0, scoreN: 0 });

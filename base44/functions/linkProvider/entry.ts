@@ -40,7 +40,10 @@ export default async function(req) {
     );
     identities.push({ provider, email });
 
-    const update = { linked_identities: identities };
+    // A platform session proves this address, so the account is verified from
+    // here on: the scan gate lets a verified account through and meters the
+    // rest exactly like a visitor.
+    const update = { linked_identities: identities, verified: true };
     if (email !== account.email) {
       update.linked_emails = [...new Set([...(account.linked_emails || []), email])];
     }

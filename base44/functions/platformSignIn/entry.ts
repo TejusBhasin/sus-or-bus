@@ -60,6 +60,9 @@ export default async function(req) {
       const linkedEmails = [...new Set([...(existing.linked_emails || []), email])];
       await base44.asServiceRole.entities.ExtensionAccount.update(existing.id, {
         token,
+        // A platform session has verified this address, so the account is
+        // verified from now on and the scan gate stops metering it.
+        verified: true,
         linked_identities: identities,
         linked_emails: linkedEmails
       });
@@ -88,6 +91,7 @@ export default async function(req) {
       whitelist: [],
       blacklist: [],
       has_password: false,
+      verified: true,
       linked_identities: [{ provider, email }],
       linked_emails: [email]
     });

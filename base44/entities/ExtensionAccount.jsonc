@@ -42,6 +42,11 @@
       "type": "boolean",
       "description": "False while the account was created via a provider sign-in and no password has been chosen yet"
     },
+    "verified": {
+      "type": "boolean",
+      "default": false,
+      "description": "True once a platform provider session (Google, Microsoft, Apple) proved the address. An unverified account's token signs it in and syncs its lists, but the scan gate meters it like a visitor"
+    },
     "linked_identities": {
       "type": "array",
       "items": {

@@ -8,6 +8,8 @@ import {
   MONTHLY_LIMIT,
   YESKEY_LENGTH
 } from '../../shared/apiGate.ts';
+// One shared gate for every endpoint: this function is redeployed with it, so a
+// change there reaches the public surface here too.
 import { findAccountByToken, isBlockedEmail } from '../../shared/accountAuth.ts';
 
 // The public Sus or Bus API.

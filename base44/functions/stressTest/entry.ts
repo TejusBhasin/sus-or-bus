@@ -10,6 +10,8 @@
 // by default because they dominate runtime and are exercised separately.
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+// One shared gate for every endpoint: this function is redeployed with it, so a
+// change there reaches the public surface here too.
 import { enforceApiAccess, refused } from '../../shared/apiGate.ts';
 import { runFullScan } from '../../shared/scan/site.ts';
 import { normalizeUrl } from '../../shared/scan/url.ts';

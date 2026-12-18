@@ -33,7 +33,12 @@ export default async function(req) {
       token,
       whitelist: [],
       blacklist: [],
-      has_password: true
+      has_password: true,
+      // Nothing here proves the address belongs to whoever typed it, so the
+      // account starts unverified: its token signs it in and syncs its lists,
+      // but scanning is metered like a visitor until a provider sign-in (which
+      // the platform has verified) is connected to it.
+      verified: false
     });
 
     // Every account also gets a single-use recovery code (stored unencrypted

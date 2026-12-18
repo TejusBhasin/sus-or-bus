@@ -9,10 +9,13 @@ import { isEmail, makeSalt, hashPassword, issueRecoveryCode, findAccountByEmail 
 //                account and returns it.
 //   - 'redeem' : guarded by the high-entropy code itself. Verifies the code,
 //                burns it, sets the new password, issues the next code, and
-//                returns a signed-in session. After 5 wrong tries the newest
-//                code is burned.
+//                returns a signed-in session. Five wrong tries lock the code
+//                for a few minutes; guessing never burns it.
 
 const MAX_ATTEMPTS = 5;
+// Wrong guesses lock the code for a quarter of an hour, then the counter
+// starts again. A code is never destroyed by someone else's guessing.
+const LOCKOUT_MS = 15 * 60 * 1000;
 
 export default async function(req) {
   try {
@@ -54,9 +57,18 @@ export default async function(req) {
       if (active.length === 0) {
         return Response.json({ error: 'No active recovery code for this account — contact support for a new one' }, { status: 401 });
       }
+      // A locked code is still the owner's code: it opens again in a few
+      // minutes. Guessing must never take the way back into an account away.
+      const usable = active.filter((r) => !(Date.parse(String(r.locked_until || '')) > now));
+      if (usable.length === 0) {
+        return Response.json(
+          { error: 'Too many wrong recovery codes. Wait a few minutes and try again.' },
+          { status: 429 }
+        );
+      }
 
       let matched = null;
-      for (const rec of active) {
+      for (const rec of usable) {
         if (String(rec.code || '').toUpperCase() === code) {
           matched = rec;
           break;
@@ -64,13 +76,20 @@ export default async function(req) {
       }
 
       if (!matched) {
-        // Rate-limit guessing: burn the newest code after too many failures.
-        const target = active[0];
+        // Rate-limit guessing without destroying the code: five wrong tries
+        // lock it for a few minutes and the counter then starts again, so a
+        // stranger who knows only the email can never burn the owner's way
+        // back in, however long they keep trying.
+        const target = usable[0];
         const attempts = (target.attempts || 0) + 1;
-        await base44.asServiceRole.entities.RecoveryCode.update(target.id, {
-          attempts,
-          used: attempts >= MAX_ATTEMPTS
-        });
+        if (attempts >= MAX_ATTEMPTS) {
+          await base44.asServiceRole.entities.RecoveryCode.update(target.id, {
+            attempts: 0,
+            locked_until: new Date(now + LOCKOUT_MS).toISOString()
+          });
+        } else {
+          await base44.asServiceRole.entities.RecoveryCode.update(target.id, { attempts });
+        }
         return Response.json({ error: 'That recovery code is not valid' }, { status: 401 });
       }
 

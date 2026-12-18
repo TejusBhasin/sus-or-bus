@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { base44 } from '@/api/base44Client';
+import { invoke } from '@/lib/backend';
 import { Button } from '@/components/ui/button';
 import {
   ArrowLeft, ExternalLink, Globe, Code2, FileText, Mail, Eye, ShieldAlert,
@@ -70,8 +70,15 @@ export default function Report() {
 
   useEffect(() => {
     if (isPending) return;
-    base44.entities.Report.get(id)
-      .then((r) => setReport(r))
+    // Reports are admin-only in the database, because one holds the exact text
+    // a visitor pasted in. The function returns the single report whose id is
+    // in the link, which is how a shared verdict stays viewable.
+    invoke('getReport', { id })
+      .then((res) => {
+        const found = res?.data?.report;
+        if (found) setReport(found);
+        else setNotFound(true);
+      })
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
   }, [id, isPending]);

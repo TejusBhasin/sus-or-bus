@@ -1,4 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+// One shared gate for every endpoint: this function is redeployed with it, so a
+// change there reaches the public surface here too.
 import { enforceApiAccess, refused } from '../../shared/apiGate.ts';
 import { normalizeUrl, safeFetch } from '../../shared/urlSafety.ts';
 import { resolveAndValidate } from '../../shared/scan/dns.ts';
@@ -662,6 +664,15 @@ export default async function(req) {
     // visitor still gets a saved report that says the checks did not finish,
     // and the verdict stays on the cautious side rather than claiming safety.
     const message = String((error && error.message) || 'unexpected error');
+    // A platform throttle is not a verdict. Writes are capped per minute, and
+    // when that cap is hit mid-scan the honest answer is "try again", not a
+    // saved SUS report that also echoes the platform's internal error text.
+    if (/rate limit exceeded|entity_update_bulk|entity_create_bulk|entity_bulk/i.test(message)) {
+      return Response.json(
+        { error: 'The scanner is busy right now. Try again in a minute.' },
+        { status: 429 }
+      );
+    }
     console.log('scan failed outright:', message);
     const result = scoreFindings([incompleteFinding(message)]);
     const summary = 'The scan stopped before it finished, so this is not a full assessment. Running it again usually completes.';

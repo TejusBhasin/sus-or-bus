@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Download, Loader2, RotateCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -8,6 +7,16 @@ import Footer from '@/components/susbus/Footer';
 import RecentReports from '@/components/susbus/RecentReports';
 import { getRememberedReports, rememberReport, forgetReport } from '@/lib/myReports';
 import { analyzeContent } from '@/lib/analyzeContent';
+import { invoke } from '@/lib/backend';
+
+// Reports are readable through one function only: the entity itself is
+// admin-only, because a report holds the exact text a visitor pasted in. The
+// function answers with nothing but the reports whose ids this device asks for.
+async function fetchReports(ids) {
+  if (!ids || ids.length === 0) return [];
+  const res = await invoke('getReport', { ids });
+  return res?.data?.reports || [];
+}
 
 function csvCell(value) {
   const s = String(value ?? '');
@@ -37,11 +46,7 @@ export default function History() {
     }
     setLoading(true);
     try {
-      const page = await base44.entities.Report.filter(
-        { id: { $in: ids } },
-        { sort: '-created_date', limit: 200 }
-      );
-      setItems(page.items);
+      setItems(await fetchReports(ids));
     } finally {
       setLoading(false);
     }
@@ -54,15 +59,7 @@ export default function History() {
     try {
       const ids = getRememberedReports();
       if (ids.length === 0) return;
-      const page = await base44.entities.Report.filter(
-        { id: { $in: ids } },
-        {
-          sort: '-created_date',
-          limit: 200,
-          fields: ['input_type', 'url', 'input_content', 'verdict', 'score', 'simple_summary', 'summary', 'created_date']
-        }
-      );
-      const rows = page.items;
+      const rows = await fetchReports(ids);
       const lines = [['Date', 'Type', 'Target', 'Verdict', 'Score', 'Summary'].join(',')];
       for (const r of rows) {
         lines.push(
@@ -99,11 +96,9 @@ export default function History() {
     setProgress({ done: 0, total: 0 });
     try {
       const ids = getRememberedReports();
-      const page = await base44.entities.Report.filter(
-        { id: { $in: ids }, input_type: 'url' },
-        { sort: '-created_date', limit: 30 }
-      );
-      const targets = page.items.filter((r) => r.url);
+      const targets = (await fetchReports(ids))
+        .filter((r) => r.input_type === 'url' && r.url)
+        .slice(0, 30);
       setProgress({ done: 0, total: targets.length });
       for (let i = 0; i < targets.length; i += 1) {
         const report = targets[i];

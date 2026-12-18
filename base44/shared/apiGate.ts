@@ -4,8 +4,9 @@
 // script cannot simply type:
 //   1. A developer holding a yeskey: a 5000-character alphanumeric key tied to
 //      one account, capped at 1000 checks a calendar month.
-//   2. A signed-in app user or a browser extension, with the token it was
-//      issued — checked against the account that token belongs to.
+//   2. A signed-in app user, or an extension account whose address a provider
+//      session has proved, with the token it was issued — checked against the
+//      account that token belongs to.
 //   3. An anonymous visitor, on the public scan only, metered on the server
 //      per network per hour. No pass is issued: nothing a caller receives can
 //      be replayed here or used on any other function.
@@ -66,7 +67,11 @@ async function tokenCaller(req: Request, base44: any): Promise<boolean> {
   if (token.length < 20) return false;
   try {
     const account = await findAccountByToken(base44, token);
-    if (account) return true;
+    // An account token is proof only once the account proved the address it
+    // signed up with. Registering any made-up email hands back a token, so an
+    // unverified account is treated exactly like a visitor who has none: it
+    // falls through to the metered path instead of being let in.
+    if (account && account.verified === true) return true;
   } catch {
     // not an extension account token; the platform session is tried next
   }
