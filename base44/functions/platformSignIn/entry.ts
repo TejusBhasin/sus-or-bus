@@ -41,11 +41,12 @@ export default async function(req) {
     // the client claims; the platform's verification is the proof that exists.
     // A service account is never a person.
     const proven = user.is_verified === true && user.is_service !== true;
-    // This label is what the client says it signed in with. It is kept for
-    // display only and is never proof of anything: the platform session proves
-    // the email, not which provider issued it. No privilege (a yeskey, an
-    // approval, an owner tool) may ever be derived from it.
-    const provider = ['google', 'microsoft', 'apple'].includes(body.provider) ? String(body.provider) : 'provider';
+    // Which provider issued the platform session is not on the user record, and
+    // a label in the body is only what the caller says about itself. So no
+    // provider is taken from the request: the identity is stored as a plain
+    // platform identity, and the email is what links an account. Nothing here
+    // depends on the label, and it can no longer be fabricated by a POST.
+    const provider = 'platform';
 
     const email = String(user.email).trim().toLowerCase();
     if (isBlockedEmail(email)) {

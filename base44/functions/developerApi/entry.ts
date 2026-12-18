@@ -70,6 +70,15 @@ async function keyAccount(base44, body) {
   if (isBlockedEmail(email)) {
     return { status: 403, error: 'This address is not allowed to use Sus or Bus.' };
   }
+  // A key belongs to an account whose address a provider sign-in proved.
+  // Registration alone proves nothing, so an unverified account cannot mint
+  // keys: that is what kept unapproved keys out of the owner's queue.
+  if (account.verified !== true) {
+    return {
+      status: 403,
+      error: 'Verify this account before creating a yeskey: sign in with Google, Microsoft or Apple once, then try again.'
+    };
+  }
   return { account, email };
 }
 

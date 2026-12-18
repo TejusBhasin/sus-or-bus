@@ -10,9 +10,6 @@
 // by default because they dominate runtime and are exercised separately.
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
-// One shared gate for every endpoint: this function is redeployed with it, so a
-// change there reaches the public surface here too.
-import { enforceApiAccess, refused } from '../../shared/apiGate.ts';
 import { runFullScan } from '../../shared/scan/site.ts';
 import { normalizeUrl } from '../../shared/scan/url.ts';
 import { resolveAndValidate } from '../../shared/scan/dns.ts';
@@ -190,13 +187,14 @@ async function runFuzz() {
 export default async function (req) {
   try {
     const body = await req.json().catch(() => ({}));
-    // Diagnostic tool: the app itself only (a session or an extension token),
-    // never the public API and never an anonymous caller.
-    const access = await enforceApiAccess(req, createClientFromRequest(req), body, {
-      count: false,
-      keysAllowed: false
-    });
-    if (!access.ok) return refused(access);
+    // Owner-only. The platform's own role decides: the platform issues it, an
+    // app user cannot set their own, and a signed-up visitor never has it. So a
+    // session of any other role, an extension token, a yeskey and an anonymous
+    // caller are all refused here, whatever the scan gate would have allowed.
+    const user = await createClientFromRequest(req).auth.me().catch(() => null);
+    if (!user || user.role !== 'admin') {
+      return Response.json({ error: 'Owner access only' }, { status: 403 });
+    }
     const mode = body.mode === 'random' ? 'random' : 'urls';
 
     if (mode === 'random') {

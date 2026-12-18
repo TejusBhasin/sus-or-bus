@@ -44,6 +44,9 @@ function MethodRow({ icon, label, connected, action, actionLabel = 'Connect' }) 
 export default function SignInMethods({ token, hasPassword, identities, busy, error, onConnect, onPasswordSet }) {
   const [showSetPassword, setShowSetPassword] = useState(false);
   const isConnected = (id) => (identities || []).some((i) => i && i.provider === id);
+  // A platform sign-in is recorded without naming the provider, since the
+  // server cannot tell which one issued it. It still opens this account.
+  const hasPlatformSignIn = (identities || []).some((i) => i && i.provider === 'platform');
 
   return (
     <div className="rounded-2xl border border-border bg-card/60 backdrop-blur p-6 max-w-md">
@@ -70,6 +73,12 @@ export default function SignInMethods({ token, hasPassword, identities, busy, er
           />
         ))}
       </div>
+
+      {hasPlatformSignIn && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          A provider sign-in opens this account too, whichever one you used.
+        </p>
+      )}
 
       {busy && (
         <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">

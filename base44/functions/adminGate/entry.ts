@@ -1,4 +1,6 @@
 import { secrets } from "base44:runtime";
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { consume, ipOf } from '../../shared/rateLimit.ts';
 
 // The /admin page opens with the EXA secret as its password. The secret never
 // leaves the server — the page only asks this function whether the entry matched.
@@ -12,6 +14,15 @@ function safeEqual(a: string, b: string): boolean {
 export default async function (req: Request): Promise<Response> {
   try {
     const { password } = await req.json().catch(() => ({}));
+    // Ten attempts a quarter hour from one network: guessing is the only way
+    // in, so guessing is what gets metered.
+    const slot = await consume(createClientFromRequest(req), 'admin-gate', ipOf(req), 10, 15 * 60 * 1000);
+    if (!slot.ok) {
+      return Response.json(
+        { error: "Too many attempts. Try again later." },
+        { status: 429, headers: { 'Retry-After': String(slot.retryAfter) } }
+      );
+    }
     if (typeof password !== "string" || password.length === 0) {
       return Response.json({ error: "Password required" }, { status: 400 });
     }
