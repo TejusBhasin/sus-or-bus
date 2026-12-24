@@ -29,13 +29,25 @@ import AiPolicy from '@/pages/AiPolicy';
 import Brand from '@/pages/Brand';
 import HumanCheckModal from '@/components/HumanCheckModal';
 // Add page imports here (lazy-loaded so the app opens fast)
-const Home = lazy(() => import('./pages/Home'));
-const Report = lazy(() => import('@/pages/Report'));
-const QuickLinks = lazy(() => import('@/pages/QuickLinks'));
-const CacGame = lazy(() => import('@/pages/CacGame'));
-const History = lazy(() => import('@/pages/History'));
-const Dashboard = lazy(() => import('@/pages/Dashboard'));
-const DeveloperDocs = lazy(() => import('@/pages/DeveloperDocs'));
+//
+// A page chunk can fail to arrive for a moment while the preview server is
+// restarting or the network drops, which surfaced as "Failed to fetch
+// dynamically imported module" and a blank screen. One quiet retry turns that
+// into a page that simply takes a moment longer.
+const lazyWithRetry = (loader) =>
+  lazy(() =>
+    loader().catch(
+      () => new Promise((resolve) => setTimeout(resolve, 700)).then(loader)
+    )
+  );
+
+const Home = lazyWithRetry(() => import('./pages/Home'));
+const Report = lazyWithRetry(() => import('@/pages/Report'));
+const QuickLinks = lazyWithRetry(() => import('@/pages/QuickLinks'));
+const CacGame = lazyWithRetry(() => import('@/pages/CacGame'));
+const History = lazyWithRetry(() => import('@/pages/History'));
+const Dashboard = lazyWithRetry(() => import('@/pages/Dashboard'));
+const DeveloperDocs = lazyWithRetry(() => import('@/pages/DeveloperDocs'));
 import { LanguageProvider } from '@/lib/i18n';
 import { ThemeProvider } from '@/lib/theme';
 
@@ -115,11 +127,12 @@ function App() {
   // Fetch the rest of the pages in the background, so tapping one later is instant.
   useEffect(() => {
     const prefetch = () => {
-      import('./pages/Report');
-      import('./pages/QuickLinks');
-      import('./pages/CacGame');
-      import('./pages/History');
-      import('./pages/Dashboard');
+      // Background warm-up only: a failed prefetch must never surface as an error.
+      import('./pages/Report').catch(() => {});
+      import('./pages/QuickLinks').catch(() => {});
+      import('./pages/CacGame').catch(() => {});
+      import('./pages/History').catch(() => {});
+      import('./pages/Dashboard').catch(() => {});
     };
     if ('requestIdleCallback' in window) {
       const id = window.requestIdleCallback(prefetch, { timeout: 3000 });
