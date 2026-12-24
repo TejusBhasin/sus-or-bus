@@ -1,5 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
-import { findAccountByToken, findAccountByIdentity, isBlockedEmail } from '../../shared/accountAuth.ts';
+import {
+  findAccountByToken,
+  findAccountByIdentity,
+  isBlockedEmail,
+  isProvenPlatformUser
+} from '../../shared/accountAuth.ts';
+import { blockAutomation } from '../../shared/aiGuard.ts';
 
 // Connects one more sign-in provider (Google / Microsoft / Apple) to the
 // already-signed-in Sus or Bus account, so the user can sign in with any of
@@ -8,10 +14,19 @@ import { findAccountByToken, findAccountByIdentity, isBlockedEmail } from '../..
 // button was clicked (used as a display label).
 export default async function(req) {
   try {
+    const refused = blockAutomation(req, { requireUserAgent: true });
+    if (refused) return refused;
+
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch((error) => (error && error.status === 401 ? null : Promise.reject(error)));
     if (!user || !user.email) {
       return Response.json({ error: 'Finish the provider sign-in first' }, { status: 401 });
+    }
+    // A session alone proves nothing: anyone can hold one. Only a platform
+    // verified identity (never a service account) may mark an account verified,
+    // and this is the same test platformSignIn uses, so the two cannot drift.
+    if (!isProvenPlatformUser(user)) {
+      return Response.json({ error: 'Verify this account before linking a provider' }, { status: 403 });
     }
     const body = await req.json().catch(() => ({}));
     const token = String(body.token || '');

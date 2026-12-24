@@ -1,17 +1,60 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
-import { isEmail, hashPassword, findAccountByEmail } from '../../shared/accountAuth.ts';
+import {
+  isEmail,
+  isBlockedEmail,
+  hashPassword,
+  findAccountByEmail,
+  safeEqual
+} from '../../shared/accountAuth.ts';
+import { consume, ipOf } from '../../shared/rateLimit.ts';
+import { blockAutomation, readBody } from '../../shared/aiGuard.ts';
 
-export default async function(req) {
+// Sign-in.
+//
+// Every failure that could say whether an address exists answers the same way:
+// one 401 with one body. The work done is the same too — a hash is always
+// computed, even when there is no account and even when the account has no
+// password yet — so response timing does not leak what the message refuses to.
+const ATTEMPTS_PER_WINDOW = 10;
+const WINDOW_MS = 15 * 60 * 1000;
+const DUMMY_SALT = '00000000000000000000000000000000';
+const GENERIC = { error: 'Wrong email or password' };
+
+export default async function (req) {
   try {
+    const refused = blockAutomation(req, { requireUserAgent: true });
+    if (refused) return refused;
+
     const base44 = createClientFromRequest(req);
-    const body = await req.json();
+    const parsed = await readBody(req);
+    if (parsed.response) return parsed.response;
+    const body = parsed.body;
+
+    const slot = await consume(base44, 'login', ipOf(req), ATTEMPTS_PER_WINDOW, WINDOW_MS);
+    if (!slot.ok) {
+      return Response.json(
+        { error: 'Too many sign-in attempts. Wait a few minutes and try again.' },
+        { status: 429, headers: { 'Retry-After': String(slot.retryAfter) } }
+      );
+    }
+
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
+    if (!isEmail(email) || !password) {
+      return Response.json({ error: 'Enter your email and password' }, { status: 400 });
+    }
 
-    if (!isEmail(email) || !password) return Response.json({ error: 'Enter your email and password' }, { status: 400 });
+    // A blocked address is answered exactly like a wrong password.
+    if (isBlockedEmail(email)) {
+      await hashPassword(password, DUMMY_SALT);
+      return Response.json(GENERIC, { status: 401 });
+    }
 
     const account = await findAccountByEmail(base44, email);
-    if (!account) return Response.json({ error: 'No account found with this email' }, { status: 401 });
+    if (!account) {
+      await hashPassword(password, DUMMY_SALT);
+      return Response.json(GENERIC, { status: 401 });
+    }
 
     // Account-key sign-in: the password field can hold the account's own
     // "salt-hash" key instead of a password. On an exact match the sign-in
@@ -20,24 +63,20 @@ export default async function(req) {
 
     // An account created by a social sign-in has no password of its own yet.
     if (!keyLogin && account.has_password === false) {
-      return Response.json(
-        {
-          error:
-            'This account signs in with Google, Microsoft, or Apple. Use that button, or set a password from your account page.'
-        },
-        { status: 401 }
-      );
+      await hashPassword(password, DUMMY_SALT);
+      return Response.json(GENERIC, { status: 401 });
     }
 
     let mustSetPassword = false;
     if (keyLogin) {
-      if (password.toLowerCase() !== `${account.password_salt}-${account.password_hash}`) {
+      const accountKey = `${account.password_salt}-${account.password_hash}`;
+      if (!safeEqual(password.toLowerCase(), accountKey.toLowerCase())) {
         return Response.json({ error: 'That account key does not match this email' }, { status: 401 });
       }
       mustSetPassword = true;
     } else {
       const hash = await hashPassword(password, account.password_salt);
-      if (hash !== account.password_hash) return Response.json({ error: 'Wrong password' }, { status: 401 });
+      if (!safeEqual(hash, account.password_hash)) return Response.json(GENERIC, { status: 401 });
     }
 
     // When the extension signs in, it merges the returned lists into its
@@ -58,6 +97,7 @@ export default async function(req) {
       blacklist: account.blacklist || []
     });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    console.log('sign-in failed:', String(error && error.message));
+    return Response.json({ error: 'The request could not be completed' }, { status: 500 });
   }
 }

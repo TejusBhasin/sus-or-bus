@@ -1,0 +1,63 @@
+{
+  "name": "IpBlocklist",
+  "type": "object",
+  "properties": {
+    "ipv4": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Cloud provider IPv4 ranges, collapsed to /16, e.g. 3.5.0.0/16"
+    },
+    "ipv6": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Cloud provider IPv6 prefixes, stored as their first two groups, e.g. 2600:1f18"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Which public lists the current ranges came from"
+    },
+    "count": {
+      "type": "number",
+      "description": "Total ranges stored"
+    },
+    "fetched_at": {
+      "type": "string",
+      "description": "ISO timestamp of the last successful refresh"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional note about this list, up to 1000 characters"
+    }
+  },
+  "required": [],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

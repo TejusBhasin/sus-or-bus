@@ -1,5 +1,16 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
-import { isEmail, makeSalt, hashPassword, issueRecoveryCode, findAccountByEmail } from '../../shared/accountAuth.ts';
+import {
+  isEmail,
+  isBlockedEmail,
+  makeSalt,
+  hashPassword,
+  issueRecoveryCode,
+  findAccountByEmail,
+  safeEqual
+} from '../../shared/accountAuth.ts';
+import { consume, ipOf } from '../../shared/rateLimit.ts';
+import { blockAutomation } from '../../shared/aiGuard.ts';
+import { requireOwner } from '../../shared/ownerAuth.ts';
 
 // Recovery codes for Sus or Bus accounts. A code is a one-time secret that
 // lets an account owner set a new password without the old one. Codes are
@@ -19,16 +30,19 @@ const LOCKOUT_MS = 15 * 60 * 1000;
 
 export default async function(req) {
   try {
+    const refused = blockAutomation(req, { requireUserAgent: true });
+    if (refused) return refused;
+
     const base44 = createClientFromRequest(req);
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const action = String(body.action || '');
     const email = String(body.email || '').trim().toLowerCase();
 
     if (action === 'issue') {
-      const user = await base44.auth.me();
-      if (!user || user.role !== 'admin') {
-        return Response.json({ error: 'Only admins can issue recovery codes' }, { status: 403 });
-      }
+      // Role alone is not trusted: a user record carries its own role, so this
+      // also requires a provider-verified identity and the owner allowlist.
+      const owner = await requireOwner(base44, req);
+      if (owner.response) return owner.response;
       if (!isEmail(email)) return Response.json({ error: 'Please enter a valid email address' }, { status: 400 });
       const account = await findAccountByEmail(base44, email);
       if (!account) return Response.json({ error: 'No account found with this email' }, { status: 404 });
@@ -40,12 +54,21 @@ export default async function(req) {
     if (action === 'redeem') {
       const code = String(body.code || '').trim().toUpperCase();
       const newPassword = String(body.newPassword || '');
+      const slot = await consume(base44, 'recovery-redeem', ipOf(req), 10, 15 * 60 * 1000);
+      if (!slot.ok) {
+        return Response.json(
+          { error: 'Too many attempts. Wait a few minutes and try again.' },
+          { status: 429, headers: { 'Retry-After': String(slot.retryAfter) } }
+        );
+      }
       if (!isEmail(email) || !code) return Response.json({ error: 'Enter your email and recovery code' }, { status: 400 });
       if (newPassword.length < 8) return Response.json({ error: 'New password must be at least 8 characters' }, { status: 400 });
       if (/^[0-9a-f]{32}-[0-9a-f]{64}$/i.test(newPassword)) {
         return Response.json({ error: 'Choose a new password, not your account key again' }, { status: 400 });
       }
 
+      // A blocked address is answered the same as a missing account.
+      if (isBlockedEmail(email)) return Response.json({ error: 'That recovery code is not valid' }, { status: 401 });
       const account = await findAccountByEmail(base44, email);
       if (!account) return Response.json({ error: 'No account found with this email' }, { status: 401 });
 
@@ -69,7 +92,7 @@ export default async function(req) {
 
       let matched = null;
       for (const rec of usable) {
-        if (String(rec.code || '').toUpperCase() === code) {
+        if (safeEqual(String(rec.code || '').toUpperCase(), code)) {
           matched = rec;
           break;
         }

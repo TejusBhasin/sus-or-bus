@@ -10,6 +10,7 @@
 // by default because they dominate runtime and are exercised separately.
 
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { requireOwner } from '../../shared/ownerAuth.ts';
 import { runFullScan } from '../../shared/scan/site.ts';
 import { normalizeUrl } from '../../shared/scan/url.ts';
 import { resolveAndValidate } from '../../shared/scan/dns.ts';
@@ -187,14 +188,13 @@ async function runFuzz() {
 export default async function (req) {
   try {
     const body = await req.json().catch(() => ({}));
-    // Owner-only. The platform's own role decides: the platform issues it, an
-    // app user cannot set their own, and a signed-up visitor never has it. So a
-    // session of any other role, an extension token, a yeskey and an anonymous
-    // caller are all refused here, whatever the scan gate would have allowed.
-    const user = await createClientFromRequest(req).auth.me().catch(() => null);
-    if (!user || user.role !== 'admin') {
-      return Response.json({ error: 'Owner access only' }, { status: 403 });
-    }
+    // Owner-only. Role alone is not trusted — a user record carries its own
+    // role — so requireOwner also demands a provider-verified identity and the
+    // OWNER_EMAILS allowlist. An extension token, a yeskey and an anonymous
+    // caller never reach the harness, whatever the scan gate would allow.
+    const base44 = createClientFromRequest(req);
+    const owner = await requireOwner(base44, req);
+    if (owner.response) return owner.response;
     const mode = body.mode === 'random' ? 'random' : 'urls';
 
     if (mode === 'random') {

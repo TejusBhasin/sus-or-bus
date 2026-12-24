@@ -12,17 +12,19 @@ export type Slot = { ok: boolean; remaining: number; retryAfter: number };
 
 // The network a request came from, as far as the edge can tell. Used only to
 // meter a caller; nothing is ever granted on it.
+//
+// Only the edge-set client IP header is trusted; never accept a header the
+// caller can set. x-forwarded-for is deliberately NOT read: its leftmost entry
+// is whatever the caller typed, and trusting a hop from it let a request choose
+// its own bucket. The platform edge overwrites x-real-ip on every request and
+// refuses a forged cf-connecting-ip, so those two are the only sources.
 export function ipOf(req: Request): string {
   const headers = req.headers;
-  const direct = (headers.get('cf-connecting-ip') || headers.get('x-real-ip') || '').trim();
-  if (direct) return direct;
-  const forwarded = (headers.get('x-forwarded-for') || '').trim();
-  if (forwarded) {
-    const parts = forwarded.split(',').map((p) => p.trim()).filter(Boolean);
-    // the last hop is the one the edge saw, not whatever the caller wrote first
-    if (parts.length) return parts[parts.length - 1];
-  }
-  return '';
+  const edgeIp = (headers.get('cf-connecting-ip') || headers.get('x-real-ip') || '').trim();
+  if (!edgeIp) return '';
+  // A comma would mean someone tried to append their own address.
+  if (edgeIp.includes(',')) return edgeIp.split(',')[0].trim();
+  return edgeIp;
 }
 
 export async function consume(

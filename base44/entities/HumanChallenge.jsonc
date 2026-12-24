@@ -1,0 +1,92 @@
+{
+  "name": "HumanChallenge",
+  "type": "object",
+  "properties": {
+    "device_id": {
+      "type": "string",
+      "description": "The sob_dev cookie value the challenge was issued to"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "visual"
+      ],
+      "enumColors": [
+        "blue"
+      ],
+      "default": "visual",
+      "description": "Which kind of challenge was issued"
+    },
+    "question": {
+      "type": "string",
+      "description": "The puzzle text shown to the visitor. The answer is never stored in plain text"
+    },
+    "answer_hash": {
+      "type": "string",
+      "description": "SHA-256 hex of salt + ':' + normalized answer"
+    },
+    "salt": {
+      "type": "string",
+      "description": "16 random bytes hex, mixed into the answer hash"
+    },
+    "pow_seed": {
+      "type": "string",
+      "description": "Random seed for the proof-of-work the client must solve"
+    },
+    "pow_difficulty": {
+      "type": "number",
+      "default": 4,
+      "description": "How many leading hex zeros the proof-of-work hash must have"
+    },
+    "issued_at": {
+      "type": "string",
+      "description": "ISO timestamp the challenge was issued"
+    },
+    "expires_at": {
+      "type": "string",
+      "description": "ISO timestamp after which the challenge is refused"
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0,
+      "description": "Wrong answers so far; five retires the challenge"
+    },
+    "used": {
+      "type": "boolean",
+      "default": false,
+      "description": "True once the challenge has been solved, so it can never be replayed"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional note about this challenge, up to 1000 characters"
+    }
+  },
+  "required": [
+    "device_id",
+    "answer_hash",
+    "salt"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

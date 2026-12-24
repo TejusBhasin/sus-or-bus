@@ -9,18 +9,45 @@ export function isEmail(email) {
 }
 
 // Addresses and domains banned from Sus or Bus: no account, no yeskey, no
-// sign-in. agentmail.to is an AI-agent inbox service, and automated and AI
-// access to this site is prohibited, so every address at that domain is
-// refused: any local part, and any subdomain of it.
+// sign-in. Two kinds live here:
+//   - agentmail.to, an AI-agent inbox service (automated and AI access to this
+//     site is prohibited), and every address at that domain;
+//   - disposable inboxes, which exist to farm accounts and evade a block.
+// Matching is on the exact domain, any subdomain of it, and with a "+tag"
+// stripped from the local part, so no tag hides a blocked mailbox.
 const BLOCKED_EMAILS = ['gorkie@agentmail.to'];
-const BLOCKED_DOMAINS = ['agentmail.to'];
+const BLOCKED_DOMAINS = [
+  'agentmail.to',
+  'mail.tm',
+  'mail.gw',
+  'guerrillamail.com',
+  'guerrillamailblock.com',
+  'sharklasers.com',
+  'mailnesia.com',
+  'mailinator.com',
+  '10minutemail.com',
+  'temp-mail.org',
+  'tempr.email',
+  'inboxkitten.com',
+  'maildrop.cc',
+  'yopmail.com',
+  'trashmail.com',
+  'dispostable.com',
+  'grr.la',
+  'pokemail.net',
+  'spam4.me',
+  'bccto.me'
+];
 
 export function isBlockedEmail(email) {
   const value = String(email || '').trim().toLowerCase().replace(/\.+$/, '');
   if (!value) return false;
   if (BLOCKED_EMAILS.includes(value)) return true;
-  const domain = (value.split('@').pop() || '').replace(/\.+$/, '');
+  const [local, rawDomain] = value.split('@');
+  const domain = String(rawDomain || '').replace(/\.+$/, '');
   if (!domain) return false;
+  const bare = `${String(local || '').split('+')[0]}@${domain}`;
+  if (BLOCKED_EMAILS.includes(bare)) return true;
   return BLOCKED_DOMAINS.some((blocked) => domain === blocked || domain.endsWith('.' + blocked));
 }
 
@@ -30,6 +57,25 @@ export function makeSalt() {
 
 export function makeToken() {
   return [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Constant-time comparison: a difference in how long a comparison takes must
+// never tell a caller how close a guess was. Used for password hashes, recovery
+// codes and every token signature.
+export function safeEqual(a, b) {
+  const left = String(a === undefined || a === null ? '' : a);
+  const right = String(b === undefined || b === null ? '' : b);
+  if (left.length !== right.length) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i++) diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return diff === 0;
+}
+
+// A platform user record is only proof of an address when the platform itself
+// verified it. A service account is never a person, and `is_verified` is set by
+// the platform, not by the caller.
+export function isProvenPlatformUser(user) {
+  return !!user && user.is_verified === true && user.is_service !== true;
 }
 
 export async function hashPassword(password, salt) {
