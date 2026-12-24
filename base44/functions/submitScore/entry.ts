@@ -1,15 +1,26 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { consume, ipOf } from '../../shared/rateLimit.ts';
+import { requireHuman, getSecret, signToken, verifyToken, makeDeviceId } from '../../shared/humanGate.ts';
+import { blockAutomation, readBody } from '../../shared/aiGuard.ts';
 
-// The leaderboard takes scores from anyone, so one network may only post a
-// handful an hour: a real run takes minutes, a script takes none.
+// The leaderboard.
+//
+// A score is only accepted with a play token the server issued when the round
+// started, so a forged "450 in 1 second" is refused: the token is signed, it
+// expires in ten minutes, it is single-use, and the score has to be reachable
+// in the time that actually passed. A token is only issued to a caller that
+// passed the human check, so a script cannot mint one for itself.
 const SCORES_PER_HOUR = 30;
+const STARTS_PER_HOUR = 40;
 const HOUR_MS = 60 * 60 * 1000;
+const PLAY_TTL_MS = 10 * 60 * 1000;
+const MAX_SCORE = 450;
 
-// Public endpoint: the game is playable without an account, so the name is
-// screened here before it reaches the leaderboard. Records themselves are
-// created with the service role, which is why the entity keeps writes
-// admin-only and the screen is the only way in.
+// The most points a run can earn per second of real elapsed time, per mode,
+// plus a small grace for a very fast player. A perfect 450 needs roughly twenty
+// seconds, which no instant submission can fake.
+const POINTS_PER_SECOND = { easy: 20, medium: 25, hard: 30 };
+const GRACE = 50;
 
 const BLOCKED_TOKENS = [
   'ass', 'asshole', 'arse', 'bastard', 'bitch', 'bollocks', 'boner', 'bullshit', 'cock',
@@ -51,13 +62,56 @@ function normalize(raw) {
   return leet.replace(/(.)\1{2,}/g, '$1$1');
 }
 
-export default async function(req) {
+function pickMode(value) {
+  return ['easy', 'medium', 'hard'].includes(value) ? value : 'medium';
+}
+
+// A round is starting: hand out the signed token its score will need.
+async function startRound(base44, req, body) {
+  const human = await requireHuman(base44, req, body, 'play');
+  if (human) return human;
+
+  const slot = await consume(base44, 'game-start', ipOf(req), STARTS_PER_HOUR, HOUR_MS);
+  if (!slot.ok) {
+    return Response.json(
+      { error: 'too_many_starts' },
+      { status: 429, headers: { 'Retry-After': String(slot.retryAfter) } }
+    );
+  }
+
+  const secret = await getSecret(base44, 'PLAY_TOKEN_SECRET');
+  const now = Date.now();
+  const payload = {
+    v: 1,
+    typ: 'play',
+    sid: makeDeviceId(),
+    mode: pickMode(body.mode),
+    iat: now,
+    exp: now + PLAY_TTL_MS,
+    nonce: makeDeviceId().slice(0, 16)
+  };
+  return Response.json({
+    playToken: await signToken(payload, secret),
+    expiresAt: new Date(payload.exp).toISOString()
+  });
+}
+
+export default async function (req) {
   try {
-    const body = await req.json().catch(() => ({}));
+    const refused = blockAutomation(req);
+    if (refused) return refused;
+
+    const parsed = await readBody(req);
+    if (parsed.response) return parsed.response;
+    const body = parsed.body;
+    const base44 = createClientFromRequest(req);
+
+    if (String(body.action || '') === 'start') return await startRound(base44, req, body);
+
     const rawName = String(body.name || '').trim().replace(/\s+/g, ' ');
     const score = Number(body.score);
     const correct = Number(body.correct);
-    const mode = ['easy', 'medium', 'hard'].includes(body.mode) ? body.mode : 'medium';
+    const mode = pickMode(body.mode);
     const rawTime = Number(body.time);
     const time = Number.isFinite(rawTime) ? Math.min(3600, Math.max(0, Math.round(rawTime))) : 0;
 
@@ -66,9 +120,6 @@ export default async function(req) {
     }
     if (!/^[A-Za-z0-9 ._-]+$/.test(rawName)) {
       return Response.json({ error: 'name_characters' }, { status: 400 });
-    }
-    if (!Number.isFinite(score) || score < 0 || score > 450 || !Number.isFinite(correct) || correct < 0 || correct > 6) {
-      return Response.json({ error: 'bad_score' }, { status: 400 });
     }
 
     const flat = normalize(rawName);
@@ -79,7 +130,33 @@ export default async function(req) {
       return Response.json({ error: 'name_rejected' }, { status: 400 });
     }
 
-    const base44 = createClientFromRequest(req);
+    // The play token is the whole point: without a valid one there is no run.
+    const playToken = String(body.playToken || '').trim();
+    if (!playToken) return Response.json({ error: 'play_token_required' }, { status: 401 });
+
+    const secret = await getSecret(base44, 'PLAY_TOKEN_SECRET');
+    const token = await verifyToken(playToken, secret);
+    if (!token || token.typ !== 'play' || !token.sid || token.mode !== mode) {
+      return Response.json({ error: 'play_token_invalid' }, { status: 401 });
+    }
+
+    // A score has to be reachable in the time that actually passed.
+    if (!Number.isFinite(score) || score < 0 || score > MAX_SCORE || !Number.isFinite(correct) || correct < 0 || correct > 6) {
+      return Response.json({ error: 'Score rejected' }, { status: 400 });
+    }
+    const elapsed = Math.max(0, (Date.now() - Number(token.iat)) / 1000);
+    const reachable = Math.min(MAX_SCORE, Math.ceil(elapsed * (POINTS_PER_SECOND[mode] || 25)) + GRACE);
+    if (score > reachable) {
+      return Response.json({ error: 'Score rejected' }, { status: 400 });
+    }
+
+    // Single use, atomically: the sid is spent before the score is written, so a
+    // captured request cannot post twice.
+    const spent = await consume(base44, 'play-used', token.sid, 1, PLAY_TTL_MS);
+    if (!spent.ok) {
+      return Response.json({ error: 'play_token_used' }, { status: 409 });
+    }
+
     const slot = await consume(base44, 'game-score', ipOf(req), SCORES_PER_HOUR, HOUR_MS);
     if (!slot.ok) {
       return Response.json(
@@ -87,6 +164,7 @@ export default async function(req) {
         { status: 429, headers: { 'Retry-After': String(slot.retryAfter) } }
       );
     }
+
     const record = await base44.asServiceRole.entities.GameScore.create({
       name: rawName,
       score: Math.round(score),
@@ -97,6 +175,7 @@ export default async function(req) {
 
     return Response.json({ id: record.id });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    console.log('score submission failed:', String(error && error.message));
+    return Response.json({ error: 'The score could not be saved' }, { status: 500 });
   }
 }

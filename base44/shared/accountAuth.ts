@@ -78,10 +78,49 @@ export function isProvenPlatformUser(user) {
   return !!user && user.is_verified === true && user.is_service !== true;
 }
 
+// Passwords are hashed with PBKDF2-SHA-256: 210,000 iterations, 16-byte salt,
+// 32-byte output, stored as "pbkdf2$<iterations>$<hex>". A salted SHA-256 value
+// from before this change still verifies, and is quietly upgraded on the next
+// successful sign-in, so no existing account is locked out.
+const PBKDF2_ITERATIONS = 210000;
+const PBKDF2_PREFIX = 'pbkdf2$';
+
+function toHex(bytes) {
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function pbkdf2(password, salt, iterations) {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(String(password)), 'PBKDF2', false, [
+    'deriveBits'
+  ]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: encoder.encode(String(salt)), iterations, hash: 'SHA-256' },
+    key,
+    256
+  );
+  return `${PBKDF2_PREFIX}${iterations}$${toHex(bits)}`;
+}
+
 export async function hashPassword(password, salt) {
-  const data = encoder.encode(salt + ':' + password);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return pbkdf2(password, salt, PBKDF2_ITERATIONS);
+}
+
+// Constant-time check that understands both storage formats.
+export async function verifyPassword(password, salt, stored) {
+  const value = String(stored || '');
+  if (value.startsWith(PBKDF2_PREFIX)) {
+    const iterations = Number(value.split('$')[1]) || PBKDF2_ITERATIONS;
+    const actual = await pbkdf2(password, salt, iterations);
+    return safeEqual(actual, value);
+  }
+  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(String(salt) + ':' + String(password)));
+  return safeEqual(toHex(digest), value);
+}
+
+// True while the stored hash is the older format, so the next sign-in can
+// upgrade it without ever asking the user to do anything.
+export function needsPasswordRehash(stored) {
+  return !String(stored || '').startsWith(PBKDF2_PREFIX);
 }
 
 export async function findAccountByEmail(base44, email) {

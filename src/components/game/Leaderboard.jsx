@@ -2,10 +2,31 @@ import React, { useEffect, useState } from 'react';
 import { base44 } from '@/api/base44Client';
 import { Trophy, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { invoke } from '@/lib/backend';
 
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
-export default function Leaderboard({ score, correct, time, mode }) {
+// One sentence per refusal the score endpoint can give.
+function messageFor(reason) {
+  if (reason === 'name_rejected' || reason === 'name_length' || reason === 'name_characters') {
+    return 'That name cannot go on the board. Try another.';
+  }
+  if (reason === 'Score rejected') {
+    return 'That score could not be verified for the time it took. Play another round.';
+  }
+  if (reason === 'play_token_required' || reason === 'play_token_invalid') {
+    return 'This run has no score token. Play another round to post a score.';
+  }
+  if (reason === 'play_token_used') {
+    return 'This run is already on the board.';
+  }
+  if (reason === 'too_many_scores' || reason === 'too_many_starts') {
+    return 'Too many scores from this network. Try again later.';
+  }
+  return 'Could not save your score. Try again.';
+}
+
+export default function Leaderboard({ score, correct, time, mode, playToken }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
@@ -34,17 +55,15 @@ export default function Leaderboard({ score, correct, time, mode }) {
     setError('');
     setSending(true);
     try {
-      const res = await base44.functions.invoke('submitScore', { name, score, correct, time, mode });
+      const res = await invoke('submitScore', { name, score, correct, time, mode, playToken });
       if (res.data?.error) {
-        setError('That name cannot go on the board. Try another.');
+        setError(messageFor(res.data.error));
         return;
       }
       setMine(res.data.id);
       await load();
     } catch (e) {
-      const reason = e?.response?.data?.error;
-      const rejected = reason === 'name_rejected' || reason === 'name_length' || reason === 'name_characters';
-      setError(rejected ? 'That name cannot go on the board. Try another.' : 'Could not save your score. Try again.');
+      setError(messageFor(e?.response?.data?.error));
     } finally {
       setSending(false);
     }

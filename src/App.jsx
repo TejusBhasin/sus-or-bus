@@ -26,6 +26,7 @@ import Terms from '@/pages/Terms';
 import Privacy from '@/pages/Privacy';
 import Faq from '@/pages/Faq';
 import AiPolicy from '@/pages/AiPolicy';
+import Brand from '@/pages/Brand';
 import HumanCheckModal from '@/components/HumanCheckModal';
 // Add page imports here (lazy-loaded so the app opens fast)
 const Home = lazy(() => import('./pages/Home'));
@@ -88,6 +89,7 @@ const AnimatedRoutes = () => {
             {/* Add your page Route elements here */}
             <Route path="/terms" element={<Terms />} />
             <Route path="/ai-policy" element={<AiPolicy />} />
+            <Route path="/brand" element={<Brand />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/FAQ" element={<Faq />} />

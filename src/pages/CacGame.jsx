@@ -5,6 +5,7 @@ import RoundCard from '@/components/game/RoundCard';
 import Leaderboard from '@/components/game/Leaderboard';
 import PrizeScreen from '@/components/game/PrizeScreen';
 import { MODES, MAX_SCORE } from '@/components/game/gameData';
+import { invoke } from '@/lib/backend';
 import { buildReasons, TAGLINE_TOTAL } from '@/components/game/taglines';
 
 const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -20,6 +21,7 @@ export default function CacGame() {
   const [results, setResults] = useState([]);
   const [seconds, setSeconds] = useState(0);
   const [elapsed, setElapsed] = useState(0);
+  const [playToken, setPlayToken] = useState('');
 
   const mode = MODES.find((m) => m.id === modeId) || MODES[1];
   const questions = mode.questions;
@@ -49,7 +51,14 @@ export default function CacGame() {
     setResults([]);
     setSeconds(0);
     setElapsed(0);
+    setPlayToken('');
     setPhase('round');
+    // The score needs a server-issued token, so it is asked for the moment the
+    // round begins: the server measures the score against the time that really
+    // passes between now and the submission.
+    invoke('submitScore', { action: 'start', mode: mode.id })
+      .then((res) => setPlayToken((res?.data || {}).playToken || ''))
+      .catch(() => setPlayToken(''));
   };
 
   const answerReason = (id) => {
@@ -190,7 +199,13 @@ export default function CacGame() {
               </p>
             </div>
 
-            <Leaderboard score={score} correct={correctCount} time={elapsed} mode={mode.id} />
+            <Leaderboard
+              score={score}
+              correct={correctCount}
+              time={elapsed}
+              mode={mode.id}
+              playToken={playToken}
+            />
 
             <div className="mt-6 flex gap-2">
               <button

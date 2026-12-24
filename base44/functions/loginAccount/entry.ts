@@ -3,6 +3,8 @@ import {
   isEmail,
   isBlockedEmail,
   hashPassword,
+  verifyPassword,
+  needsPasswordRehash,
   findAccountByEmail,
   safeEqual
 } from '../../shared/accountAuth.ts';
@@ -75,8 +77,15 @@ export default async function (req) {
       }
       mustSetPassword = true;
     } else {
-      const hash = await hashPassword(password, account.password_salt);
-      if (!safeEqual(hash, account.password_hash)) return Response.json(GENERIC, { status: 401 });
+      const ok = await verifyPassword(password, account.password_salt, account.password_hash);
+      if (!ok) return Response.json(GENERIC, { status: 401 });
+      // An older hash is upgraded here, while the password is in hand. Nobody is
+      // asked to do anything and no session is interrupted.
+      if (needsPasswordRehash(account.password_hash)) {
+        await base44.asServiceRole.entities.ExtensionAccount.update(account.id, {
+          password_hash: await hashPassword(password, account.password_salt)
+        }).catch(() => {});
+      }
     }
 
     // When the extension signs in, it merges the returned lists into its
