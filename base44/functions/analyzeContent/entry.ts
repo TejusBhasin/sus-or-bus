@@ -2,6 +2,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 // One shared gate for every endpoint: this function is redeployed with it, so a
 // change there reaches the public surface here too.
 import { enforceApiAccess, refused } from '../../shared/apiGate.ts';
+import { blockAutomation } from '../../shared/aiGuard.ts';
+import { requireHuman } from '../../shared/humanGate.ts';
 import { normalizeUrl, safeFetch } from '../../shared/urlSafety.ts';
 import { resolveAndValidate } from '../../shared/scan/dns.ts';
 import { looksBinary, transcribeUploadedFile } from '../../shared/fileText.ts';
@@ -123,6 +125,19 @@ export default async function(req) {
     // a visitor with neither is metered per network for the public kinds only.
     const access = await enforceApiAccess(req, base44, body, { anonymous: true });
     if (!access.ok) return refused(access);
+
+    // Anything naming itself an AI agent is refused. A documented developer
+    // calling from a script with their own yeskey is expected and passes.
+    const automation = blockAutomation(req, { allowScripts: access.mode === 'yeskey' });
+    if (automation) return automation;
+
+    // Human verification for every caller who is not using a yeskey: the
+    // invisible layer passes an ordinary browser with nothing shown, and the
+    // visible puzzle is the fallback for scripts and cloud networks.
+    if (access.mode !== 'yeskey') {
+      const human = await requireHuman(base44, req, body, 'scan');
+      if (human) return human;
+    }
 
     const inputType = body.inputType;
     // Without a signed-in session only the three public kinds are reachable:

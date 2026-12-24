@@ -1,0 +1,21 @@
+# Sus or Bus — no AI access
+
+Sus or Bus (https://susorbus.com) does not permit AI agents, crawlers, training
+or indexing systems, or any automated tool to access, browse, scan, register,
+create an account, request or use a yeskey, or submit data on this site.
+
+No permission is granted to any automated system, and none may be inferred from
+the absence of a technical measure. Automated and AI access violates the Terms
+of Service at https://susorbus.com/terms.
+
+## For people
+
+The site is free to use. A short human check runs in the background: an ordinary
+browser passes it without seeing anything. Full policy:
+https://susorbus.com/ai-policy
+
+## For developers
+
+The public API at https://susorbus.com/developers is for people building things.
+A yeskey is issued to a verified account, only after the site owner approves it,
+and its use is logged and capped.

@@ -25,6 +25,8 @@ import Extension from '@/pages/Extension';
 import Terms from '@/pages/Terms';
 import Privacy from '@/pages/Privacy';
 import Faq from '@/pages/Faq';
+import AiPolicy from '@/pages/AiPolicy';
+import HumanCheckModal from '@/components/HumanCheckModal';
 // Add page imports here (lazy-loaded so the app opens fast)
 const Home = lazy(() => import('./pages/Home'));
 const Report = lazy(() => import('@/pages/Report'));
@@ -85,6 +87,7 @@ const AnimatedRoutes = () => {
             <Route path="/mfa" element={<Mfa />} />
             {/* Add your page Route elements here */}
             <Route path="/terms" element={<Terms />} />
+            <Route path="/ai-policy" element={<AiPolicy />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/FAQ" element={<Faq />} />
@@ -133,6 +136,7 @@ function App() {
           <ScrollToTop />
           <HiddenAiNotice />
           <AuthenticatedApp />
+          <HumanCheckModal />
           <AnnouncementPopup />
           <CookieConsent />
         </Router>

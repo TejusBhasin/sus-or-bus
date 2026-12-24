@@ -8,6 +8,15 @@ export default function Footer() {
   const { t } = useLanguage();
   return (
     <footer className="border-t border-border mt-16 pt-6 pb-2">
+      <p className="mb-5 text-[11px] leading-relaxed text-muted-foreground">
+        <span className="font-semibold text-foreground">NO AI ALLOWED.</span> Sus or Bus is for human visitors only. AI agents,
+        crawlers, bots and automated tools may not access, browse, scan, register, create accounts, request or use a yeskey, or submit
+        data. Automated and AI access violates our{' '}
+        <Link to="/terms" className="underline hover:text-foreground">
+          Terms of Service
+        </Link>
+        .
+      </p>
       <div className="flex flex-col items-center gap-4 text-xs text-muted-foreground sm:flex-row sm:items-start sm:justify-between">
         <span className="font-mono whitespace-nowrap">© {new Date().getFullYear()} Sus or Bus</span>
         <nav
@@ -27,6 +36,7 @@ export default function Footer() {
           </button>
           <Link to="/extension" className={linkClass}>Extension</Link>
           <Link to="/developers" className={linkClass}>Developers</Link>
+          <Link to="/ai-policy" className={linkClass}>AI policy</Link>
           <a
             href="https://apps.apple.com/nz/app/sus-or-bus/id6808757038"
             target="_blank"

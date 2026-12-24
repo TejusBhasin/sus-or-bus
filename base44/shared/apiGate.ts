@@ -19,7 +19,7 @@
 // HTTP client can set them. Everything else is refused with 401. A yeskey that
 // is wrong, revoked or over quota is refused too: the key is never ignored.
 
-import { findAccountByToken } from './accountAuth.ts';
+import { findAccountByToken, isBlockedEmail } from './accountAuth.ts';
 import { consume, ipOf } from './rateLimit.ts';
 
 export { ipOf };
@@ -91,23 +91,33 @@ async function anonScanCaller(base44: any, req: Request): Promise<{ ok: boolean;
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
+// A key belongs to exactly one account. When the key names its account and that
+// account is gone, the key is dead: it is never re-homed onto whatever account
+// now answers for the same address.
 async function findKeyAccount(base44: any, record: any) {
   if (record.account_id) {
     try {
       const account = await base44.asServiceRole.entities.ExtensionAccount.get(record.account_id);
       if (account) return account;
     } catch {
-      // deleted, or never there: fall through to the email lookup
+      // deleted: the key dies with it
     }
+    return null;
   }
+  // A legacy key with no account id: match the address, but only to an account
+  // that is not newer than the key itself. Otherwise an address that was
+  // deleted and registered again would inherit the old, approved key.
   if (!record.email) return null;
-  const found = await base44.asServiceRole.entities.ExtensionAccount.filter(
-    { email: String(record.email).toLowerCase() },
-    '-created_date',
-    1
-  );
-  const rows = Array.isArray(found) ? found : [];
-  return rows[0] || null;
+  const email = String(record.email).trim().toLowerCase();
+  const found = await base44.asServiceRole.entities.ExtensionAccount.filter({ email }, '-created_date', 5);
+  const rows = Array.isArray(found) ? found : (found && found.items) || [];
+  const keyCreated = Date.parse(String(record.created_date || '')) || 0;
+  const match = rows.find((account: any) => {
+    if (String(account.email || '').trim().toLowerCase() !== email) return false;
+    const created = Date.parse(String(account.created_date || '')) || 0;
+    return !keyCreated || created <= keyCreated;
+  });
+  return match || null;
 }
 
 function invalidatedMessage(record: any) {
@@ -150,9 +160,13 @@ async function accountStanding(base44: any, record: any): Promise<{ ok: boolean;
   // The account came back (for example a deletion that was undone).
   if (record.inactive_since) await save({ inactive_since: '' });
 
-  // A provider label an account carries proves nothing: it is whatever the
-  // client said when it signed in. What a key depends on is the account still
-  // existing (checked above) and the site owner's approval (checked below).
+  // A blocked address, or an account whose address no provider ever proved,
+  // does not keep a working key. The wording is deliberately generic: it says
+  // nothing about the account behind the key.
+  if (isBlockedEmail(account.email) || account.verified !== true) {
+    return { ok: false, error: 'This yeskey is no longer active.' };
+  }
+
   return { ok: true };
 }
 
@@ -216,26 +230,39 @@ export async function enforceApiAccess(
       };
     }
     if (count) {
-      used += 1;
       try {
+        // The increment itself carries the cap: the update only matches while
+        // the counter is still under it, so a burst of simultaneous checks can
+        // never push the recorded count past 1000.
         if (record.period === period) {
-          // $inc again: simultaneous checks must not overwrite each other's count.
           await base44.asServiceRole.entities.ApiKey.updateMany(
-            { id: record.id },
+            { id: record.id, checks_used: { $lt: MONTHLY_LIMIT } },
             { $inc: { checks_used: 1 }, $set: { last_used: new Date().toISOString() } }
           );
         } else {
-          await base44.asServiceRole.entities.ApiKey.update(record.id, {
-            checks_used: 1,
-            period,
-            last_used: new Date().toISOString()
-          });
+          // A new month: reset only if the period has not been rolled already.
+          await base44.asServiceRole.entities.ApiKey.updateMany(
+            { id: record.id, period: { $ne: period } },
+            { $set: { checks_used: 1, period, last_used: new Date().toISOString() } }
+          );
+        }
+        // Read back rather than trusting a return shape: the check only counts
+        // if the counter actually moved.
+        const after = await base44.asServiceRole.entities.ApiKey.get(record.id).catch(() => null);
+        const nowUsed = Number((after && after.checks_used) || 0);
+        if (after && after.period === period && nowUsed <= used) {
+          return {
+            ok: false,
+            status: 429,
+            error: `Monthly limit reached: ${MONTHLY_LIMIT} checks per key per month. The counter resets on the 1st.`,
+            remaining: 0
+          };
         }
       } catch (e) {
         console.log('yeskey usage could not be saved:', String(e && e.message));
       }
     }
-    return { ok: true, mode: 'yeskey', remaining: MONTHLY_LIMIT - used, yeskey, record };
+    return { ok: true, mode: 'yeskey', remaining: Math.max(0, MONTHLY_LIMIT - used - 1), yeskey, record };
   }
 
   if (await tokenCaller(req, base44, body)) return { ok: true, mode: 'app' };

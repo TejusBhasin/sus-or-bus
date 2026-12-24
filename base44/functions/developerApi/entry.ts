@@ -11,6 +11,8 @@ import {
 // One shared gate for every endpoint: this function is redeployed with it, so a
 // change there reaches the public surface here too.
 import { findAccountByToken, isBlockedEmail } from '../../shared/accountAuth.ts';
+import { blockAutomation } from '../../shared/aiGuard.ts';
+import { requireHuman } from '../../shared/humanGate.ts';
 
 // The public Sus or Bus API.
 //
@@ -32,7 +34,12 @@ import { findAccountByToken, isBlockedEmail } from '../../shared/accountAuth.ts'
 // quota counter (analyzeContent's gate counts it).
 
 // Key management needs the owner's own session; a scan needs the key itself.
-const SCAN_ENDPOINT = 'https://susbus.base44.app/functions/analyzeContent';
+// The canonical address is the custom domain, with the platform host kept as a
+// fallback so a yeskey keeps working during the transition.
+const SCAN_ENDPOINTS = [
+  'https://susorbus.com/functions/analyzeContent',
+  'https://susbus.base44.app/functions/analyzeContent'
+];
 const PUBLIC_TYPES = ['url', 'text', 'email'];
 const MAX_CONTENT_CHARS = 60000;
 
@@ -99,9 +106,13 @@ async function status(base44, body) {
   });
 }
 
-async function createKey(base44, body) {
+async function createKey(base44, req, body) {
   const found = await keyAccount(base44, body);
   if (found.error) return Response.json({ error: found.error }, { status: found.status });
+
+  // Claiming a key is a human action, whatever route was used to get here.
+  const human = await requireHuman(base44, req, body, 'yeskey_claim');
+  if (human) return human;
 
   const existing = await findKey(base44, found.account);
   if (existing) {
@@ -138,12 +149,25 @@ async function createKey(base44, body) {
   });
 }
 
-async function regenerateKey(base44, body) {
+async function regenerateKey(base44, req, body) {
   const found = await keyAccount(base44, body);
   if (found.error) return Response.json({ error: found.error }, { status: found.status });
 
   const existing = await findKey(base44, found.account);
-  if (!existing) return await createKey(base44, body);
+  if (!existing) return await createKey(base44, req, body);
+
+  // A key that was matched only by email is not this account's key: it is a
+  // leftover from an earlier account on the same address, and rotating it would
+  // hand over whatever approval it carries.
+  if (existing.account_id !== found.account.id) {
+    return Response.json(
+      { error: 'This key does not belong to this account. Ask the site owner to reset it.' },
+      { status: 403 }
+    );
+  }
+
+  const human = await requireHuman(base44, req, body, 'yeskey_claim');
+  if (human) return human;
 
   // A key switched off in the datasets stays off: regenerating must not hand a
   // fresh key to an account the owner blocked on purpose.
@@ -221,17 +245,35 @@ async function scan(base44, req, body) {
   const access = await enforceApiAccess(req, base44, { yeskey }, { count: false });
   if (!access.ok) return refused(access);
 
-  let res;
-  try {
-    res = await fetch(SCAN_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-yeskey': yeskey },
-      body: JSON.stringify({ inputType: type, content }),
-      signal: AbortSignal.timeout(60000)
-    });
-  } catch (error) {
-    console.log('api scan forward failed:', String(error && error.message));
-    return Response.json({ error: 'The scan could not be completed. Try again.' }, { status: 502 });
+  let res = null;
+  let lastError = null;
+  let lastResponse = null;
+  for (const endpoint of SCAN_ENDPOINTS) {
+    try {
+      const attempt = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-yeskey': yeskey },
+        body: JSON.stringify({ inputType: type, content }),
+        signal: AbortSignal.timeout(60000)
+      });
+      if (attempt.ok) {
+        res = attempt;
+        lastError = null;
+        break;
+      }
+      // The custom domain can be answered by an edge challenge; the platform
+      // host is tried next before giving up.
+      lastResponse = attempt;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (!res) {
+    if (lastResponse) res = lastResponse;
+    else {
+      console.log('api scan forward failed:', String(lastError && lastError.message));
+      return Response.json({ error: 'The scan could not be completed. Try again.' }, { status: 502 });
+    }
   }
 
   const data = await res.json().catch(() => null);
@@ -267,11 +309,17 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'The request body was not valid JSON' }, { status: 400 });
     }
 
+    // A documented developer calling from a script with their own yeskey is
+    // expected; anything that names itself an AI agent is refused either way.
+    const hasYeskey = !!(req.headers.get('x-yeskey') || (typeof body.yeskey === 'string' && body.yeskey.trim()));
+    const automation = blockAutomation(req, { allowScripts: hasYeskey });
+    if (automation) return automation;
+
     const action = String(body.action || (body.content ? 'scan' : '')).trim().toLowerCase();
 
     if (action === 'status') return await status(base44, body);
-    if (action === 'create') return await createKey(base44, body);
-    if (action === 'regenerate') return await regenerateKey(base44, body);
+    if (action === 'create') return await createKey(base44, req, body);
+    if (action === 'regenerate') return await regenerateKey(base44, req, body);
     if (action === 'usage') return await usage(base44, req, body);
     if (action === 'scan') return await scan(base44, req, body);
 

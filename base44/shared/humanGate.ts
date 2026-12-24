@@ -14,7 +14,6 @@
 // solve any puzzle. This stops scripts, curl, simple bots and agent frameworks
 // that skip the page. It is not proof that a visitor is a human.
 
-import { secrets } from 'base44:runtime';
 import { safeEqual } from './accountAuth.ts';
 import { ipOf } from './rateLimit.ts';
 import { isDatacenterIp } from './ipIntel.ts';
@@ -110,12 +109,27 @@ export function readCookie(req, name) {
 // A signing secret always exists: the app's secret when set, otherwise one
 // generated once and kept server-side. Protected actions therefore never skip
 // the gate just because a setting is missing.
-export async function getSecret(base44, name) {
+const secretCache = new Map();
+
+// The app's secret is read at call time and only if the runtime exposes it; a
+// runtime without it is not an error, it just means the server-generated value
+// below is used instead.
+async function readAppSecret(name) {
   try {
-    const value = secrets.get(name);
-    if (value && String(value).length >= 16) return String(value);
+    const runtime = await import('base44:runtime');
+    const value = runtime && runtime.secrets ? runtime.secrets.get(name) : '';
+    return value ? String(value) : '';
   } catch {
-    // not configured
+    return '';
+  }
+}
+
+export async function getSecret(base44, name) {
+  if (secretCache.has(name)) return secretCache.get(name);
+  const configured = await readAppSecret(name);
+  if (configured && configured.length >= 16) {
+    secretCache.set(name, configured);
+    return configured;
   }
   const store = base44.asServiceRole.entities.AppSecret;
   const read = async () => {
@@ -123,11 +137,16 @@ export async function getSecret(base44, name) {
     return (Array.isArray(rows) ? rows : (rows && rows.items) || [])[0] || null;
   };
   const found = await read();
-  if (found && found.value) return found.value;
+  if (found && found.value) {
+    secretCache.set(name, found.value);
+    return found.value;
+  }
   const generated = randomHex(64);
   await store.create({ name, value: generated }).catch(() => {});
   const saved = await read();
-  return (saved && saved.value) || generated;
+  const value = (saved && saved.value) || generated;
+  secretCache.set(name, value);
+  return value;
 }
 
 export function clearanceCookie(token) {
@@ -161,7 +180,7 @@ export async function readClearance(base44, req, body, scope) {
   if (!token) return { ok: false };
   const payload = await verifyToken(token, secret);
   if (!payload || payload.typ !== 'human') return { ok: false };
-  if (!Array.isArray(payload.scopes) || !payload.scopes.includes(scope)) return { ok: false };
+  if (scope && (!Array.isArray(payload.scopes) || !payload.scopes.includes(scope))) return { ok: false };
   const device = readCookie(req, DEVICE_COOKIE) || String((body && body.deviceId) || '').trim();
   if (device && payload.deviceId !== device) return { ok: false };
   const renew = Date.now() - Number(payload.iat || 0) > CLEARANCE_RENEW_AFTER_MS;

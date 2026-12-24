@@ -1,0 +1,45 @@
+{
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "refresh_network_list",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "refresh_list": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "refreshIpBlocklist",
+            "args": {}
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Refresh network list",
+            "description": "Cloud and datacenter IP ranges"
+          }
+        }
+      }
+    ]
+  },
+  "description": "Every three weeks, refreshes the cloud and datacenter IP ranges used by the human gate",
+  "trigger": {
+    "condition": null,
+    "config": {
+      "trigger_type": "scheduled",
+      "events": [],
+      "schedule_mode": "interval",
+      "cron_expression": null,
+      "one_time_date": null,
+      "timezone": "UTC",
+      "interval_value": 21,
+      "interval_unit": "days",
+      "interval_anchor": "2026-12-25T06:00:00Z",
+      "ends_type": "never",
+      "ends_on_date": null,
+      "ends_after_count": null
+    }
+  },
+  "name": "Refresh network list"
+}

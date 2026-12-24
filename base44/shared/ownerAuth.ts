@@ -11,15 +11,15 @@
 // in the logs, so the owner is never locked out of their own maintenance tools
 // by a missing setting. Set OWNER_EMAILS to switch to the strict allowlist.
 
-import { secrets } from 'base44:runtime';
 import { isProvenPlatformUser } from './accountAuth.ts';
 
 const FORBIDDEN = { error: 'Owner access only' };
 
-function ownerAllowlist() {
+async function ownerAllowlist() {
   let raw = '';
   try {
-    raw = String(secrets.get('OWNER_EMAILS') || '');
+    const runtime = await import('base44:runtime');
+    raw = String((runtime && runtime.secrets && runtime.secrets.get('OWNER_EMAILS')) || '');
   } catch {
     raw = '';
   }
@@ -39,7 +39,7 @@ export async function requireOwner(base44, req) {
     return { response: Response.json({ error: 'Verify this account first' }, { status: 403 }) };
   }
 
-  const allow = ownerAllowlist();
+  const allow = await ownerAllowlist();
   const email = String(user.email || '').trim().toLowerCase();
 
   if (allow.length > 0) {
