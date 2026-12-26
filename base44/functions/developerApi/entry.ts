@@ -42,6 +42,8 @@ const SCAN_ENDPOINTS = [
 ];
 const PUBLIC_TYPES = ['url', 'text', 'email'];
 const MAX_CONTENT_CHARS = 60000;
+// A yeskey is only minted straight after a puzzle was solved by hand.
+const YESKEY_FRESH_MS = 10 * 60 * 1000;
 
 function plan(record) {
   const period = currentPeriod();
@@ -110,8 +112,13 @@ async function createKey(base44, req, body) {
   const found = await keyAccount(base44, body);
   if (found.error) return Response.json({ error: found.error }, { status: found.status });
 
-  // Claiming a key is a human action, whatever route was used to get here.
-  const human = await requireHuman(base44, req, body, 'yeskey_claim');
+  // Claiming a key is a human action, whatever route was used to get here. The
+  // invisible layer is switched off for this one action: a puzzle has to be
+  // solved, and solved in the last ten minutes, before a key is minted.
+  const human = await requireHuman(base44, req, body, 'yeskey_claim', {
+    silent: false,
+    maxAgeMs: YESKEY_FRESH_MS
+  });
   if (human) return human;
 
   const existing = await findKey(base44, found.account);
@@ -166,7 +173,10 @@ async function regenerateKey(base44, req, body) {
     );
   }
 
-  const human = await requireHuman(base44, req, body, 'yeskey_claim');
+  const human = await requireHuman(base44, req, body, 'yeskey_claim', {
+    silent: false,
+    maxAgeMs: YESKEY_FRESH_MS
+  });
   if (human) return human;
 
   // A key switched off in the datasets stays off: regenerating must not hand a

@@ -24,6 +24,10 @@ export const CLEARANCE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const CLEARANCE_RENEW_AFTER_MS = 15 * 24 * 60 * 60 * 1000;
 export const MAX_ATTEMPTS = 5;
 export const ALL_SCOPES = ['scan', 'yeskey_claim', 'signup', 'play'];
+// The invisible layer never grants yeskey_claim: getting a key is the one thing
+// that must always be solved by hand, so that scope only ever comes from a
+// puzzle the visitor actually answered.
+export const SILENT_SCOPES = ['scan', 'signup', 'play'];
 
 const CLEARANCE_COOKIE = 'sob_hc';
 const DEVICE_COOKIE = 'sob_dev';
@@ -198,10 +202,16 @@ export async function silentPass(base44, req) {
 }
 
 // Returns a Response to send instead of doing the work, or null to continue.
-export async function requireHuman(base44, req, body, scope) {
+//
+// `silent: false` turns the invisible layer off for one action, so only a
+// clearance from a solved puzzle counts. `maxAgeMs` then decides how fresh that
+// clearance has to be: a yeskey claim wants a puzzle solved in the last ten
+// minutes, not a cookie from a month ago.
+export async function requireHuman(base44, req, body, scope, options = {}) {
+  const { silent = true, maxAgeMs = 0 } = options;
   const clearance = await readClearance(base44, req, body, scope);
-  if (clearance.ok) return null;
-  if (await silentPass(base44, req)) return null;
+  if (clearance.ok && (!maxAgeMs || Date.now() - Number(clearance.payload.iat || 0) <= maxAgeMs)) return null;
+  if (silent && (await silentPass(base44, req))) return null;
   return Response.json(
     { error: 'Human verification required', code: 'human_required' },
     { status: 403, headers: { 'Cache-Control': 'no-store' } }

@@ -4,34 +4,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import { onHumanCheck, humanChallenge, humanVerify } from '@/lib/humanGate';
+import { solvePow } from '@/lib/proofOfWork';
 
 // The visible fallback, shown only when the server's invisible check refused
 // the request: a script, or a network the server recognises as a cloud range.
 // An ordinary browser never reaches this, and once it is solved the clearance
 // cookie keeps it away for a month.
-
-async function sha256Hex(value) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-// A small proof of work, solved in the browser in a fraction of a second. It
-// costs a script that skips the page nothing, which is why it is one layer and
-// not the gate itself.
-async function solvePow(seed, difficulty) {
-  const target = '0'.repeat(Math.max(1, Number(difficulty) || 3));
-  const batch = 400;
-  for (let start = 0; start < 2000000; start += batch) {
-    const hashes = await Promise.all(
-      Array.from({ length: batch }, (_, i) =>
-        sha256Hex(`${seed}:${start + i}`).then((hash) => (hash.startsWith(target) ? String(start + i) : null))
-      )
-    );
-    const hit = hashes.find(Boolean);
-    if (hit) return hit;
-  }
-  return null;
-}
 
 export default function HumanCheckModal() {
   const [open, setOpen] = useState(false);

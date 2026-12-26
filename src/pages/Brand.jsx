@@ -1,23 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Download, Palette, Type, ShieldCheck, ImageOff } from 'lucide-react';
+import { Download, Palette, Type, ShieldCheck } from 'lucide-react';
 import Footer from '@/components/susbus/Footer';
 
-// Brand page.
-//
-// The owner's master logo is dropped into public/brand/ and picked up here: the
-// page checks for it on load and only offers the download group once the file is
-// actually there. Until then it shows the existing SUS/BUS typographic mark and
-// says plainly that it is temporary. No logo is invented and presented as final.
+// The owner's master logo lives in public storage, so the page shows the real
+// file and offers that same file for download. No placeholder, no invented mark.
 
-const LOGO_CANDIDATES = ['/brand/logo.svg', '/brand/logo.png'];
-const DOWNLOADS = [
-  { label: 'SVG (vector)', file: '/brand/logo.svg' },
-  { label: 'PNG 1024', file: '/brand/logo-1024.png' },
-  { label: 'PNG 512', file: '/brand/logo-512.png' },
-  { label: 'Brand kit (ZIP)', file: '/brand/brand-kit.zip' }
-];
+const LOGO_URL =
+  'https://base44.app/api/apps/6a9a1e7f1cdbe5cf35b257a9/files/mp/public/6a9a1e7f1cdbe5cf35b257a9/7df9a0e180b503f66ae03f578d3e2697_sus-or-bus-mark.png';
 
+// The three brand colours first, then the theme tokens.
 const SWATCHES = [
+  { name: 'Sus red', className: 'bg-red-500' },
+  { name: 'Bus green', className: 'bg-emerald-500' },
+  { name: 'Purple', className: 'bg-indigo-500' },
   { name: 'Background', className: 'bg-background border border-border' },
   { name: 'Foreground', className: 'bg-foreground' },
   { name: 'Primary', className: 'bg-primary' },
@@ -36,43 +31,8 @@ function toHex(value) {
     .toUpperCase()}`;
 }
 
-function PlaceholderMark({ size = 'lg' }) {
-  return (
-    <span
-      className={`font-black tracking-tighter ${size === 'lg' ? 'text-5xl' : 'text-2xl'}`}
-      aria-label="Sus or Bus logo (temporary placeholder)"
-    >
-      <span className="text-red-500">S</span>
-      <span className="text-emerald-500">B</span>
-    </span>
-  );
-}
-
 export default function Brand() {
-  const [logo, setLogo] = useState(null);
-  const [checked, setChecked] = useState(false);
   const [hexes, setHexes] = useState({});
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      for (const candidate of LOGO_CANDIDATES) {
-        try {
-          const res = await fetch(candidate, { method: 'HEAD' });
-          if (res.ok && !cancelled) {
-            setLogo(candidate);
-            break;
-          }
-        } catch {
-          // keep looking
-        }
-      }
-      if (!cancelled) setChecked(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // The real colours, read from the live tokens rather than guessed.
   useEffect(() => {
@@ -98,18 +58,14 @@ export default function Brand() {
 
       <div className="mt-8 grid gap-3 sm:grid-cols-2">
         <div className="flex items-center justify-center rounded-xl border border-border bg-background p-10">
-          {logo ? (
-            <img src={logo} alt="Sus or Bus logo" className="h-16 w-auto" />
-          ) : (
-            <PlaceholderMark />
-          )}
+          <img src={LOGO_URL} alt="Sus or Bus logo" className="h-24 w-auto" />
         </div>
         <div className="flex items-center justify-center rounded-xl border border-border bg-foreground p-10">
-          {logo ? (
-            <img src={logo} alt="Sus or Bus logo on a dark background" className="h-16 w-auto" />
-          ) : (
-            <PlaceholderMark />
-          )}
+          <img
+            src={LOGO_URL}
+            alt="Sus or Bus logo on a dark background"
+            className="h-16 w-auto rounded-lg bg-white p-2"
+          />
         </div>
       </div>
 
@@ -117,30 +73,16 @@ export default function Brand() {
         <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
           <Download className="h-4 w-4" /> Download the logo
         </h2>
-        {logo ? (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {DOWNLOADS.map((item) => (
-              <a
-                key={item.file}
-                href={item.file}
-                download
-                className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-secondary/60"
-              >
-                <Download className="h-4 w-4" />
-                {item.label}
-              </a>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-3 flex items-start gap-2 rounded-lg border border-dashed border-border p-3 text-xs leading-relaxed text-muted-foreground">
-            <ImageOff className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              The final logo file has not been added yet. The mark shown above is a temporary placeholder, not the official logo.
-              Once the master file is in place, the SVG, PNG and ZIP downloads appear here automatically.
-            </span>
-          </p>
-        )}
-        {!checked && <p className="mt-2 text-xs text-muted-foreground">Checking for the logo file…</p>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a
+            href={LOGO_URL}
+            download="sus-or-bus-logo.png"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium transition-colors hover:bg-secondary/60"
+          >
+            <Download className="h-4 w-4" />
+            PNG 1024
+          </a>
+        </div>
       </section>
 
       <section className="mt-8">
@@ -160,7 +102,9 @@ export default function Brand() {
         <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
           <Palette className="h-4 w-4" /> Palette
         </h2>
-        <p className="mt-1 text-xs text-muted-foreground">Read from the live site tokens, so these are the real values.</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Read from the live site, so these are the real values: the three brand colours and the theme tokens.
+        </p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {SWATCHES.map((swatch) => (
             <div key={swatch.name} className="rounded-lg border border-border p-2">

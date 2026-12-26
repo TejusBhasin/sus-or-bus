@@ -3,6 +3,7 @@ import {
   CHALLENGE_TTL_MS,
   MAX_ATTEMPTS,
   ALL_SCOPES,
+  SILENT_SCOPES,
   makeDeviceId,
   readCookie,
   issueClearance,
@@ -81,8 +82,16 @@ export default async function (req) {
 
       const clearance = await readClearance(base44, req, body, null);
       if (clearance.ok) {
+        // Renewal keeps the scopes the token already carries: a clearance from a
+        // solved puzzle keeps yeskey_claim, a silent one does not gain it.
         const cookies = clearance.renew
-          ? (await issueClearance(base44, clearance.payload.deviceId, ALL_SCOPES)).cookies
+          ? (await issueClearance(
+              base44,
+              clearance.payload.deviceId,
+              Array.isArray(clearance.payload.scopes) && clearance.payload.scopes.length
+                ? clearance.payload.scopes
+                : SILENT_SCOPES
+            )).cookies
           : [];
         return respond(
           {
@@ -98,7 +107,7 @@ export default async function (req) {
       // The invisible layer: a real browser on a normal network is cleared here
       // and never sees a puzzle.
       if (await silentPass(base44, req)) {
-        const issued = await issueClearance(base44, deviceId, ALL_SCOPES);
+        const issued = await issueClearance(base44, deviceId, SILENT_SCOPES);
         return respond({ cleared: true, silent: true, expiresAt: issued.expiresAt }, issued.cookies);
       }
       return respond({ cleared: false }, [deviceCookie(deviceId)]);

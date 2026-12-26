@@ -117,10 +117,13 @@ export default function Home() {
           <div className="flex items-center gap-2">
             <Link
               to="/account"
-              className="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-lg border border-border bg-card/60 backdrop-blur text-xs text-foreground hover:bg-secondary/70 transition-colors"
+              aria-label="Account"
+              className="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-2.5 sm:px-3 rounded-lg border border-border bg-card/60 backdrop-blur text-xs text-foreground hover:bg-secondary/70 transition-colors"
             >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span className="font-mono">{localStorage.getItem('sb_account') ? 'Account' : 'Create an account'}</span>
+              <UserPlus className="w-4 h-4 shrink-0" />
+              <span className="hidden font-mono sm:inline">
+                {localStorage.getItem('sb_account') ? 'Account' : 'Create an account'}
+              </span>
             </Link>
             <Link
               to="/settings"
