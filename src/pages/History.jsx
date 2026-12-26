@@ -126,7 +126,7 @@ export default function History() {
       <div className="max-w-2xl mx-auto px-5 py-8 pb-safe">
         <h1 className="text-3xl font-black tracking-tighter">Report history</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          The verdicts saved on this device, newest first. Nobody else's checks appear here, and you can download yours as a CSV.
+          The verdicts saved on this device, newest first. On device and/or account checks only, and you can download yours as a CSV.
         </p>
         <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link

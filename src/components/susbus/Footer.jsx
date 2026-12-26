@@ -38,6 +38,7 @@ export default function Footer() {
           <Link to="/developers" className={linkClass}>Developers</Link>
           <Link to="/ai-policy" className={linkClass}>AI policy</Link>
           <Link to="/brand" className={linkClass}>Brand</Link>
+          <Link to="/enterprise" className={linkClass}>Enterprise</Link>
           <a
             href="https://apps.apple.com/nz/app/sus-or-bus/id6808757038"
             target="_blank"

@@ -66,7 +66,7 @@ export default function Settings() {
         <div className="mt-6 rounded-2xl border border-border bg-card/60 p-6">
           <p className="text-sm font-semibold text-foreground">Report history</p>
           <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
-            See the verdicts saved on this device and download them as a CSV file. Nobody else's checks appear here.
+            See the verdicts saved on this device and download them as a CSV file. On device and/or account checks only.
           </p>
           <Link to="/history">
             <Button variant="outline" className="mt-4 bg-card/60 border-border text-foreground hover:bg-secondary">

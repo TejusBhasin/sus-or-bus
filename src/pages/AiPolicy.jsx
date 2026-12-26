@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, Bot } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import Footer from '@/components/susbus/Footer';
 
 const Section = ({ title, children }) => (
@@ -13,11 +13,7 @@ const Section = ({ title, children }) => (
 export default function AiPolicy() {
   return (
     <div className="mx-auto max-w-3xl px-4 pt-8 sm:px-6">
-      <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        <Bot className="h-4 w-4" />
-        Human-only site
-      </div>
-      <h1 className="mt-2 font-heading text-3xl font-bold tracking-tight text-foreground">AI and automation policy</h1>
+      <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">AI and automation policy</h1>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
         Sus or Bus is built for people to use. AI agents, crawlers, bots and automated tools are not permitted on this site.
       </p>
@@ -50,21 +46,14 @@ export default function AiPolicy() {
           per-network rate limits, and a public API that only works with an approved yeskey tied to a verified account. Automated
           accounts and keys are removed.
         </p>
-        <p>
-          We are honest about the limits. A user agent can be made to say anything, and anything a person can read can be copied.
-          These layers stop scripts, command-line clients, simple bots and agent frameworks that skip the page. They do not claim to
-          stop a determined person.
-        </p>
       </Section>
 
       <Section title="Why is there a human check?">
         <p className="flex items-start gap-2">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
           <span>
-            It is ours: built into Sus or Bus, with no third-party captcha and no outside requests. For an ordinary browser it runs
-            invisibly in the background, so most people never see it at all. A puzzle only appears when the request looks scripted or
-            arrives from a cloud network. Once it is solved, that browser is remembered for a month and is not asked again, for scans
-            or for claiming a yeskey.
+            It is ours: no third-party captcha, no outside requests. It runs invisibly, so most people never see it. A puzzle appears
+            only when a request looks scripted or comes from a cloud network, and once solved that browser is remembered for a month.
           </span>
         </p>
       </Section>

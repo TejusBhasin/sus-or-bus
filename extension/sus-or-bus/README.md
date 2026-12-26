@@ -41,3 +41,12 @@ corner with **Continue / Cancel**.
 Zip the folder's contents and submit at the
 [Chrome Web Store developer dashboard](https://chrome.google.com/webstore/devconsole) —
 no code changes needed.
+
+## Terms
+
+- **People only.** AI agents, bots, automation frameworks and automated browsers may not use this extension, run it, or drive it on
+  someone else's behalf. Doing so breaches the Sus or Bus Terms of Service.
+- **Organizations.** The extension is free for individuals and for non-profits. Any other organization needs a written agreement with
+  Sus or Bus before use: email TejusBhasin17@gmail.com.
+- **No reuse.** The code is not open source. It is published under a custom source-available license (see `LICENSE` in the
+  repository): you may read it, you may not reuse, redistribute or build on it.

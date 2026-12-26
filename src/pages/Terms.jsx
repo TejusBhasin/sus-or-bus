@@ -29,15 +29,19 @@ const sections = [
     p: 'You agree not to use the Service to harm others, to submit content you do not have the right to share, or to attempt to disrupt or compromise the Service. You are responsible for the content you submit.'
   },
   {
-    h: '6. User Content',
+    h: '6. Organizations and Commercial Use',
+    p: 'Sus or Bus is free for individuals and for non-profit organizations. Any other organization, meaning any company, agency, contractor, or team that is not a non-profit, may not use the Service, the browser extension, or the public API until it has contacted us at TejusBhasin17@gmail.com and reached a written agreement with us. Use by such an organization without an agreement is a breach of these Terms, and access may be suspended without notice.'
+  },
+  {
+    h: '7. User Content',
     p: 'Content you submit is processed to generate a safety assessment and stored as part of your report history. We do not claim ownership of your submitted content.'
   },
   {
-    h: '7. Changes to These Terms',
+    h: '8. Changes to These Terms',
     p: 'We may update these Terms from time to time. Continued use of the Service after changes constitutes acceptance of the revised Terms.'
   },
   {
-    h: '8. Contact',
+    h: '9. Contact',
     p: 'If you have questions about these Terms, please contact us at support@susorbus.com.'
   }
 ];
@@ -64,7 +68,7 @@ export default function Terms() {
           legal
         </div>
         <h1 className="text-4xl font-black tracking-tighter">{t('terms_title')}</h1>
-        <p className="mt-2 text-sm text-muted-foreground font-mono">{t('last_updated')}: September 4, 2026</p>
+        <p className="mt-2 text-sm text-muted-foreground font-mono">{t('last_updated')}: December 26, 2026</p>
 
         <div className="mt-10 space-y-8">
           {sections.map((s, i) => (

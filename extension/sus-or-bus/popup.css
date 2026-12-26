@@ -147,3 +147,5 @@ body.light .v-badge.sus { background: rgba(220, 38, 38, 0.1); }
 }
 .opt input { margin-top: 2px; accent-color: #34d399; }
 .empty { color: var(--dim); font-size: 12px; padding: 2px 0; line-height: 1.5; }
+footer.terms { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+footer.terms .small { line-height: 1.5; }

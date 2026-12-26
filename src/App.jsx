@@ -27,6 +27,7 @@ import Privacy from '@/pages/Privacy';
 import Faq from '@/pages/Faq';
 import AiPolicy from '@/pages/AiPolicy';
 import Brand from '@/pages/Brand';
+import Enterprise from '@/pages/Enterprise';
 import HumanCheckModal from '@/components/HumanCheckModal';
 // Add page imports here (lazy-loaded so the app opens fast)
 //
@@ -102,6 +103,7 @@ const AnimatedRoutes = () => {
             <Route path="/terms" element={<Terms />} />
             <Route path="/ai-policy" element={<AiPolicy />} />
             <Route path="/brand" element={<Brand />} />
+            <Route path="/enterprise" element={<Enterprise />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/FAQ" element={<Faq />} />

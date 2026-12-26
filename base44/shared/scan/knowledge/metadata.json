@@ -4,7 +4,7 @@
   "schemaVersion": "1.0.0",
   "lastUpdated": "2026-10-18T01:30:00Z",
   "description": "Structured, deterministic, AI-free knowledge base for website safety, privacy, and security risk assessment",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE (custom source-available, all rights reserved)",
   "provenance": {
     "maintainer": "SusOrBus Open Security Initiative",
     "trackerSources": [
@@ -24,4 +24,3 @@
     "supportedConfidences": 3
   }
 }
-

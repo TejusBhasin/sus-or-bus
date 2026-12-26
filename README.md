@@ -6,7 +6,7 @@ Sus or Bus checks links, emails, code, documents, images, and plain text for sca
 
 Try it live at **https://susorbus.com**
 
-Sus or Bus is following the MIT license for the Congressional App Challenge and US Government + affiliates, but custom sourced for everone else. No keys, credentials, or secrets are committed to this repository; everything sensitive is managed on the hosting platform.
+Sus or Bus is not open source. It is published under a custom source-available license (see `LICENSE`): you may read the code, you may not reuse, redistribute, or build on it, and no earlier version is maintained or supported. The project is no longer MIT licensed. No keys, credentials, or secrets are committed to this repository; everything sensitive is managed on the hosting platform.
 
 <img width="1470" height="800" alt="Screenshot 2026-09-28 at 9 05 27 PM" src="https://github.com/user-attachments/assets/4303d81a-777e-428b-b018-8ff14b9d8316" />
 

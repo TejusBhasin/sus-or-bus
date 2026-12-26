@@ -52,7 +52,8 @@ const notes = [
   'Google Search pages (www.google.com/search) are never checked — Sus or Bus stays out of the way there.',
   'See "Don\u2019t ask again for this site" on any popup to whitelist a website — it will never be checked again.',
   'An account is optional and never required for checking. Create one from the first popup to sync your safe-site and never-visit lists with this website.',
-  'Also on the Chrome Web Store — but updates reach this site 3–5 business days sooner, since every new version waits in Google\u2019s approval queue.'
+  'Also on the Chrome Web Store — but updates reach this site 3–5 business days sooner, since every new version waits in Google\u2019s approval queue.',
+  'For people only: AI agents, bots and automation may not use this extension. Organizations that are not non-profits need a written agreement first.'
 ];
 
 export default function Extension() {
@@ -111,7 +112,7 @@ export default function Extension() {
             New pushes and updates land here on the site 3–5 business days sooner than on the store —
             every version has to sit in Google's approval queue first.
           </p>
-          <p className="mt-2 text-xs text-muted-foreground font-mono">sus-or-bus.zip · v1.6.3 · free</p>
+          <p className="mt-2 text-xs text-muted-foreground font-mono">sus-or-bus.zip · v1.6.4 · free</p>
         </div>
 
         {/* What it is */}
@@ -205,7 +206,7 @@ export default function Extension() {
               <Download className="w-4 h-4" />
               Download for Safari
             </a>
-            <p className="mt-2 text-xs text-muted-foreground font-mono">sus-or-bus-safari.zip · v1.5.4 · macOS 12+</p>
+            <p className="mt-2 text-xs text-muted-foreground font-mono">sus-or-bus-safari.zip · v1.5.5 · macOS 12+</p>
           </div>
           <ol className="mt-4 rounded-2xl border border-border bg-card/60 divide-y divide-border">
             {[
