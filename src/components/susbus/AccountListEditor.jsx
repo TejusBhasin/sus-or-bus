@@ -13,7 +13,7 @@ export default function AccountListEditor({ title, hint, items, onAdd, onRemove,
   };
 
   return (
-    <div className="rounded-2xl border border-border bg-card/60 backdrop-blur p-5">
+    <div className="rounded-xl border border-border bg-card p-5">
       <div className="flex items-center justify-between gap-2 mb-1">
         <h3 className="font-semibold">{title}</h3>
         {saving && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}

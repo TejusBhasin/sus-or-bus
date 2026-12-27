@@ -9,7 +9,7 @@ const modes = [
 
 export default function NerdModeToggle({ mode, onChange }) {
   return (
-    <div className="inline-flex items-center rounded-lg border border-border bg-card/60 backdrop-blur overflow-hidden">
+    <div className="inline-flex items-center rounded-lg border border-border overflow-hidden">
       {modes.map((m) => (
         <button
           key={m.id}

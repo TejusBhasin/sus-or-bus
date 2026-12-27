@@ -19,7 +19,7 @@ export default function LanguageSwitcher({ className = '' }) {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const triggerClasses = 'inline-flex items-center gap-1.5 rounded-lg border border-border bg-card/60 backdrop-blur min-h-11 px-2.5 text-xs text-foreground hover:bg-secondary/70 transition-colors';
+  const triggerClasses = 'inline-flex items-center gap-1.5 rounded-lg border border-border min-h-11 px-2.5 text-xs text-foreground hover:bg-secondary/70 transition-colors';
 
   const renderTriggerContent = () => (
     <>
@@ -52,7 +52,7 @@ export default function LanguageSwitcher({ className = '' }) {
         </DrawerTrigger>
         <DrawerContent>
           <DrawerHeader className="pb-2">
-            <DrawerTitle className="text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground">
+            <DrawerTitle className="text-xs font-mono text-muted-foreground">
               Language
             </DrawerTitle>
           </DrawerHeader>

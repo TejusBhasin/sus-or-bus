@@ -51,9 +51,9 @@ export default function AnnouncementPopup() {
       aria-modal="true"
       aria-label="Announcement"
     >
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl">
+      <div className="w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-lg">
         <div className="flex items-start justify-between gap-3">
-          <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground">announcement</span>
+          <span className="font-mono text-[10px] text-muted-foreground">announcement</span>
           <button
             type="button"
             onClick={dismiss}

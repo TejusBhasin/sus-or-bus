@@ -2,9 +2,9 @@ import React from 'react';
 
 const ROWS = [
   { key: 'transport', label: 'Transport & TLS' },
-  { key: 'content', label: 'Content & Scripts' },
-  { key: 'telemetry', label: 'Telemetry Surface' },
-  { key: 'governance', label: 'Legal Governance' }
+  { key: 'content', label: 'Content & scripts' },
+  { key: 'telemetry', label: 'Telemetry surface' },
+  { key: 'governance', label: 'Legal governance' }
 ];
 
 function barColor(score) {
@@ -15,25 +15,25 @@ function barColor(score) {
 
 export default function RiskVectors({ vectors, confidence }) {
   return (
-    <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap justify-between gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
-        <span>Risk vectors &amp; defense depth</span>
-        <span>Confidence: {confidence}% · Zero-trust baseline</span>
+    <div className="border-t border-border pt-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold text-foreground">Risk vectors</h2>
+        <span className="font-mono text-[11px] text-muted-foreground">confidence {confidence}%</span>
       </div>
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-x-5 gap-y-4">
+      <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
         {ROWS.map(({ key, label }) => {
           const v = vectors?.[key];
           if (!v) return null;
           return (
             <div key={key}>
-              <div className="flex justify-between text-sm font-semibold text-muted-foreground">
-                <span>{label}</span>
-                <span className="text-foreground">{v.score}%</span>
+              <div className="flex items-baseline justify-between text-sm">
+                <span className="text-muted-foreground">{label}</span>
+                <span className="font-mono text-xs text-foreground">{v.score}%</span>
               </div>
-              <div className="mt-1 h-1.5 rounded-full bg-secondary overflow-hidden">
+              <div className="mt-1.5 h-1 bg-secondary">
                 <div className={`h-full ${barColor(v.score)}`} style={{ width: `${v.score}%` }} />
               </div>
-              <div className="mt-1 text-xs uppercase tracking-wider text-muted-foreground">{v.label}</div>
+              <div className="mt-1 font-mono text-[11px] text-muted-foreground">{v.label}</div>
             </div>
           );
         })}

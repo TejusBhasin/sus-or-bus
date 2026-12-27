@@ -6,7 +6,7 @@ import Footer from '@/components/susbus/Footer';
 
 const Section = ({ icon: Icon, title, children }) => (
   <section className="mt-10">
-    <div className="mb-3 flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">
+    <div className="mb-3 flex items-center gap-2 text-xs font-mono text-muted-foreground">
       <Icon className="h-4 w-4" />
       {title}
     </div>
@@ -26,7 +26,7 @@ export default function Enterprise() {
     <div className="min-h-screen bg-background text-foreground">
       <TopNav />
       <div className="mx-auto max-w-2xl px-5 py-12 pb-safe">
-        <div className="mb-3 flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">
+        <div className="mb-3 flex items-center gap-2 text-xs font-mono text-muted-foreground">
           <Building2 className="h-4 w-4" />
           for organizations
         </div>
@@ -36,7 +36,7 @@ export default function Enterprise() {
           uses the site, the browser extension, or the API.
         </p>
 
-        <div className="mt-8 rounded-2xl border border-border bg-card/60 p-6 backdrop-blur">
+        <div className="mt-8 rounded-xl border border-border bg-card p-6">
           <p className="text-sm font-semibold text-foreground">Not a non-profit? Talk to us first.</p>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             Send one email saying who you are and what you want to do. We agree on the terms in writing, and then you can use it.

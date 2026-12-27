@@ -25,12 +25,12 @@ export default function QuickLinks() {
   return (
     <div className="min-h-screen bg-background text-foreground relative flex flex-col pt-safe">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[600px] h-[600px] rounded-full bg-indigo-600/10 blur-[120px]" />
+
       </div>
 
       <main className="relative w-full max-w-md mx-auto px-5 py-12 flex-1 flex flex-col">
         <div className="text-center">
-          <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-5">
+          <div className="inline-flex items-center gap-2 text-xs font-mono text-muted-foreground mb-5">
             <ShieldAlert className="w-4 h-4" />
             {t('badge')}
           </div>
@@ -57,7 +57,7 @@ export default function QuickLinks() {
           />
         </div>
 
-        <p className="mt-8 mb-3 text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground">Website examples</p>
+        <p className="mt-8 mb-3 text-xs font-mono text-muted-foreground">Website examples</p>
         <div className="space-y-3">
           <LinkButton
             to={exampleLink(SUS_EXAMPLE)}
@@ -77,7 +77,7 @@ export default function QuickLinks() {
 
         <Link
           to="/quicklinks/play?booth=1"
-          className="mt-6 flex-1 min-h-32 flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/15 transition-colors"
+          className="mt-6 flex-1 min-h-32 flex flex-col items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/15 transition-colors"
         >
           <Play className="w-6 h-6 text-emerald-500 dark:text-emerald-400" />
           <span className="text-2xl font-black tracking-tight">Play The Game</span>

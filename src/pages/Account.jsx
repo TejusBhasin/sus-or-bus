@@ -195,7 +195,7 @@ export default function Account() {
   return (
     <div className="min-h-screen bg-background text-foreground relative flex flex-col pt-safe">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[600px] rounded-full bg-indigo-600/10 blur-[130px]" />
+
       </div>
 
       <TopNav />
@@ -203,7 +203,7 @@ export default function Account() {
       <div className="relative max-w-2xl mx-auto px-5 py-8 flex-1 w-full">
         {!session ? (
           <>
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-3">
+            <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-3">
               <ShieldCheck className="w-4 h-4" />
               account
             </div>
@@ -214,12 +214,12 @@ export default function Account() {
             </p>
 
             {finishing ? (
-              <div className="mt-8 flex items-center gap-3 rounded-2xl border border-border bg-card/60 backdrop-blur p-6 max-w-md">
+              <div className="mt-8 flex items-center gap-3 rounded-xl border border-border bg-card p-6 max-w-md">
                 <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                 <span className="text-sm text-muted-foreground">Signing you in…</span>
               </div>
             ) : (
-              <div className="mt-8 rounded-2xl border border-border bg-card/60 backdrop-blur p-6 max-w-md">
+              <div className="mt-8 rounded-xl border border-border bg-card p-6 max-w-md">
                 {error && <p className="mb-4 text-sm text-red-500 dark:text-red-400">{error}</p>}
 
                 <ProviderButtons onPick={pickProvider} busy={providerBusy} />
@@ -259,13 +259,13 @@ export default function Account() {
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-2">
+                <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-2">
                   <Mail className="w-3.5 h-3.5" />
                   signed in
                 </div>
                 <h1 className="text-2xl font-black tracking-tighter break-all">{session.email}</h1>
               </div>
-              <Button variant="outline" size="sm" onClick={signOut} className="bg-card/60 border-border text-foreground hover:bg-secondary">
+              <Button variant="outline" size="sm" onClick={signOut} className="border-border text-foreground hover:bg-secondary">
                 <LogOut className="w-3.5 h-3.5 mr-1.5" />
                 Sign out
               </Button>

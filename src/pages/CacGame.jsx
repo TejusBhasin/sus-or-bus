@@ -119,7 +119,7 @@ export default function CacGame() {
               then say why. The clock runs while you think.
             </p>
 
-            <p className="mt-6 text-xs uppercase tracking-[0.2em] text-muted-foreground">Pick a mode</p>
+            <p className="mt-6 text-xs text-muted-foreground">Pick a mode</p>
             <div className="mt-2 space-y-2">
               {MODES.map((m) => {
                 const active = m.id === modeId;
@@ -134,7 +134,7 @@ export default function CacGame() {
                     <span className="flex items-center justify-between gap-3">
                       <span className="text-sm font-bold">{m.name}</span>
                       {fromBooth && (
-                        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                        <span className="font-mono text-[10px] text-muted-foreground">
                           Pile {m.pile}
                         </span>
                       )}
@@ -145,7 +145,7 @@ export default function CacGame() {
               })}
             </div>
 
-            <div className="mt-5 rounded-xl border border-border bg-card/60 p-4 text-xs leading-relaxed text-muted-foreground">
+            <div className="mt-5 rounded-xl border border-border p-4 text-xs leading-relaxed text-muted-foreground">
               <p className="font-semibold text-foreground mb-1">Scoring</p>
               A correct verdict is 100 points, the right reason another 50. Six picks, {MAX_SCORE} points. The
               leaderboard ranks by points, then by the faster time.
@@ -187,7 +187,7 @@ export default function CacGame() {
         {phase === 'result' && (
           <div className="flex-1 flex flex-col">
             <div className="text-center">
-              <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {mode.name} mode · your score
               </p>
               <p className="mt-2 text-5xl font-black tracking-tighter">

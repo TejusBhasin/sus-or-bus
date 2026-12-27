@@ -15,7 +15,7 @@ export default function LogicCard({ logic }) {
 
   return (
     <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs font-semibold text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
           <Scale className="w-3.5 h-3.5" />
           Logic factor

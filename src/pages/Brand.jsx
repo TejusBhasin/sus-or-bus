@@ -50,8 +50,7 @@ export default function Brand() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 pt-8 sm:px-6">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Brand</p>
-      <h1 className="mt-2 font-heading text-3xl font-bold tracking-tight text-foreground">Sus or Bus brand kit</h1>
+      <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">Sus or Bus brand kit</h1>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
         Is it bussin or sus? Sus or Bus gives a plain-language safety verdict on a link, message or page.
       </p>

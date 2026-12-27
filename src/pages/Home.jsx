@@ -103,11 +103,6 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-background text-foreground relative flex flex-col pt-safe">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[700px] rounded-full bg-indigo-600/10 blur-[120px]" />
-        <div className="absolute top-1/3 -right-40 w-[500px] h-[500px] rounded-full bg-emerald-500/5 blur-[120px]" />
-      </div>
-
       <ScrollDownButton />
 
       <PullToRefresh onRefresh={() => { setContent(''); setError(''); setInputType('url'); setDocFile(null); }}>
@@ -118,7 +113,7 @@ export default function Home() {
             <Link
               to="/account"
               aria-label="Account"
-              className="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-2.5 sm:px-3 rounded-lg border border-border bg-card/60 backdrop-blur text-xs text-foreground hover:bg-secondary/70 transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-2.5 sm:px-3 rounded-lg border border-border text-xs text-foreground hover:bg-secondary/60 transition-colors"
             >
               <UserPlus className="w-4 h-4 shrink-0" />
               <span className="hidden font-mono sm:inline">
@@ -128,7 +123,7 @@ export default function Home() {
             <Link
               to="/settings"
               aria-label="Settings"
-              className="inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg border border-border bg-card/60 backdrop-blur text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors"
+              className="inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
             >
               <Settings className="w-4 h-4" />
             </Link>
@@ -137,10 +132,6 @@ export default function Home() {
         </div>
 
         <div className="text-center mb-10">
-          <div className="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-5">
-            <ShieldAlert className="w-4 h-4" />
-            {t('badge')}
-          </div>
           <h1 className="text-5xl sm:text-6xl font-black tracking-tighter leading-[0.95]">
             <span className="text-red-500 dark:text-red-400">Sus</span>
             <span className="text-muted-foreground/60 mx-2">or</span>
@@ -149,24 +140,24 @@ export default function Home() {
           <p className="mt-5 text-muted-foreground text-base sm:text-lg max-w-md mx-auto leading-relaxed">
             {t('tagline')}
           </p>
+          <p className="mt-3 font-mono text-xs text-muted-foreground">{t('badge')}</p>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card/60 backdrop-blur p-5 shadow-2xl">
-          <div className="flex flex-wrap gap-1.5 mb-4">
+        <div className="rounded-xl border border-border bg-card p-5">
+          <div className="mb-4 flex gap-5 overflow-x-auto border-b border-border">
             {inputTypes.map((type) => {
-              const Icon = type.icon;
               const active = type.id === inputType;
               return (
                 <button
                   key={type.id}
                   onClick={() => setInputType(type.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg min-h-11 px-3 text-xs font-medium transition-colors ${
+                  aria-pressed={active}
+                  className={`-mb-px shrink-0 whitespace-nowrap border-b-2 pb-3 pt-2 text-sm transition-colors ${
                     active
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-secondary/60 text-muted-foreground hover:text-foreground hover:bg-secondary'
+                      ? 'border-foreground font-semibold text-foreground'
+                      : 'border-transparent text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
                   {t(type.labelKey)}
                 </button>
               );
@@ -230,10 +221,7 @@ export default function Home() {
                 {t('analyzing')}
               </>
             ) : (
-              <>
-                <Sparkles className="w-4 h-4 mr-2" />
-                {t('run_check')}
-              </>
+              t('run_check')
             )}
           </Button>
           <p className="mt-2 text-center text-xs text-muted-foreground font-mono">{t('shortcut')}</p>

@@ -44,7 +44,7 @@ export default function Dashboard() {
 
       <div className="max-w-3xl mx-auto px-4 py-6 pb-safe">
         {!session?.token ? (
-          <div className="mt-16 max-w-md mx-auto rounded-2xl border border-border bg-card p-6 text-center">
+          <div className="mt-16 max-w-md mx-auto rounded-xl border border-border bg-card p-6 text-center">
             <ShieldAlert className="w-10 h-10 mx-auto text-amber-500" />
             <h1 className="mt-4 text-xl font-bold">Sign in to view your threat landscape</h1>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
@@ -62,7 +62,7 @@ export default function Dashboard() {
         ) : error ? (
           <p className="mt-16 text-center text-sm text-red-500 dark:text-red-400">{error}</p>
         ) : stats && stats.totals.total === 0 ? (
-          <div className="mt-16 max-w-md mx-auto rounded-2xl border border-border bg-card p-6 text-center">
+          <div className="mt-16 max-w-md mx-auto rounded-xl border border-border bg-card p-6 text-center">
             <h1 className="text-xl font-bold">No scans recorded yet</h1>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
               Run a check from the home page first — your landscape fills in as you scan.

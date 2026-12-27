@@ -81,7 +81,7 @@ const ERRORS = [
 function Section({ icon: Icon, eyebrow, title, children }) {
   return (
     <section className="mt-12">
-      <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-4">
+      <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-4">
         <Icon className="w-4 h-4" />
         {eyebrow}
       </div>
@@ -103,7 +103,7 @@ export default function DeveloperDocs() {
             <ArrowLeft className="w-4 h-4" />
             Back
           </Link>
-          <span className="ml-auto font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">developers</span>
+          <span className="ml-auto font-mono text-xs text-muted-foreground">developers</span>
         </div>
 
         <header>

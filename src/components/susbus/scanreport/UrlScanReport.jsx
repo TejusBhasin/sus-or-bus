@@ -10,7 +10,7 @@ import TechnicalDetails from './TechnicalDetails';
 function Section({ title, children }) {
   return (
     <section className="mt-8">
-      <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-muted-foreground border-b border-border pb-2 mb-3">{title}</h2>
+      <h2 className="text-sm font-semibold text-muted-foreground border-b border-border pb-2 mb-3">{title}</h2>
       {children}
     </section>
   );

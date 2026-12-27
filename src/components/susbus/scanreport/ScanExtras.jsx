@@ -8,45 +8,52 @@ import NerdEvidence from './NerdEvidence';
 
 const CHIPS = [
   ['staticHtml', 'Static HTML'],
-  ['securityHeaders', 'Security Headers'],
-  ['redirects', 'Redirect Inspection'],
-  ['trackers', 'Tracker Detection'],
-  ['privacyPolicy', 'Privacy Policy'],
-  ['termsOfService', 'Terms of Service'],
-  ['browserBehavior', 'Browser Behavior'],
-  ['tlsCertificate', 'TLS Certificate'],
-  ['certificateLog', 'Certificate Log'],
-  ['domainRegistry', 'Domain Registry'],
-  ['reviews', 'Independent Reviews']
+  ['securityHeaders', 'Security headers'],
+  ['redirects', 'Redirects'],
+  ['trackers', 'Trackers'],
+  ['privacyPolicy', 'Privacy policy'],
+  ['termsOfService', 'Terms of service'],
+  ['browserBehavior', 'Browser behaviour'],
+  ['tlsCertificate', 'TLS certificate'],
+  ['certificateLog', 'Certificate log'],
+  ['domainRegistry', 'Domain registry'],
+  ['reviews', 'Independent reviews']
 ];
 
-function chip(state) {
-  if (state === 'completed') return ['border-emerald-500/40 text-emerald-600 dark:text-emerald-400', '✓', 'completed'];
-  if (state === 'blocked') return ['border-amber-500/40 text-amber-600 dark:text-amber-400', '⛔', 'blocked by the site'];
-  if (state === 'not_found' || state === 'unreachable') return ['border-amber-500/40 text-amber-600 dark:text-amber-400', '⚠', state.replace('_', ' ')];
-  return ['border-border text-muted-foreground', '○', state || 'unavailable'];
+function stateOf(state) {
+  if (state === 'completed') return ['text-emerald-600 dark:text-emerald-400', '✓', 'done'];
+  if (state === 'blocked') return ['text-amber-600 dark:text-amber-400', '⚠', 'blocked by the site'];
+  if (state === 'not_found' || state === 'unreachable') return ['text-amber-600 dark:text-amber-400', '⚠', state.replace('_', ' ')];
+  return ['text-muted-foreground', '·', state || 'n/a'];
 }
 
-const card = 'rounded-2xl border border-border bg-card/60 p-5';
+const section = 'border-t border-border pt-5';
 
 export default function ScanExtras({ scan, score, verdict, mode = 'nerd' }) {
-  const checked = scan.checkedAt ? format(new Date(scan.checkedAt), 'MMM d, yyyy • h:mm a') : '';
+  const checked = scan.checkedAt ? format(new Date(scan.checkedAt), 'MMM d, yyyy · h:mm a') : '';
   const limited = scan.coverage?.staticHtml === 'blocked';
   return (
     <div className="space-y-6 mb-6">
-      <div className={card}>
-        <p className="text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground">Scan coverage</p>
-        <p className="mt-2 text-sm text-muted-foreground break-all">{scan.url} • {checked} • HTTP {scan.status}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+      <div className={section}>
+        <h2 className="text-sm font-semibold text-foreground">Scan coverage</h2>
+        <p className="mt-1 font-mono text-[11px] text-muted-foreground break-all">
+          {scan.url} · {checked} · HTTP {scan.status}
+        </p>
+        <ul className="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2">
           {CHIPS.map(([key, label]) => {
-            const [cls, icon, text] = chip(scan.coverage?.[key]);
-            return <span key={key} className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${cls}`}>{icon} {label}: {text}</span>;
+            const [tone, glyph, text] = stateOf(scan.coverage?.[key]);
+            return (
+              <li key={key} className="flex items-baseline justify-between gap-3 font-mono text-[11px]">
+                <span className="text-muted-foreground">{label}</span>
+                <span className={tone}>{glyph} {text}</span>
+              </li>
+            );
           })}
-        </div>
+        </ul>
         {limited && (
           <p className="mt-3 text-xs leading-relaxed text-amber-600 dark:text-amber-400">
-            This site refused automated visitors, so its page content could not be read. The verdict rests on the
-            address, the connection and the response headers only.
+            This site refused automated visitors, so its page content could not be read. The verdict rests on the address, the
+            connection and the response headers only.
           </p>
         )}
       </div>

@@ -13,7 +13,7 @@ export default function SourceCodeViewer({ code }) {
   };
 
   return (
-    <div className="rounded-2xl border border-border bg-background/60">
+    <div className="rounded-xl border border-border bg-background">
       <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
         <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground">
           <Code2 className="w-3.5 h-3.5" />

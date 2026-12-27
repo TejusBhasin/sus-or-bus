@@ -42,8 +42,8 @@ export default function SetPasswordPrompt({ token, onDone }) {
   };
 
   return (
-    <div className="mt-6 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 max-w-md">
-      <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-amber-600 dark:text-amber-400">
+    <div className="mt-6 rounded-xl border border-amber-500/30 p-5 max-w-md">
+      <div className="flex items-center gap-2 text-xs font-mono text-amber-600 dark:text-amber-400">
         <KeyRound className="w-3.5 h-3.5" />
         set a new password
       </div>

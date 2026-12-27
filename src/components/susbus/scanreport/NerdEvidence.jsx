@@ -1,7 +1,7 @@
 import React from 'react';
 
 const card = 'rounded-lg border border-border bg-card p-4';
-const heading = 'text-xs font-bold uppercase tracking-widest text-muted-foreground';
+const heading = 'text-xs font-semibold text-muted-foreground';
 
 function Flag({ on, children, tone }) {
   const cls = on
@@ -110,7 +110,7 @@ export default function NerdEvidence({ scan }) {
   if (!services.length && !forms.length && !iframes.length && !scripts?.total) return null;
   return (
     <section className="mt-8">
-      <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-muted-foreground border-b border-border pb-2 mb-3">
+      <h2 className="text-sm font-semibold text-muted-foreground border-b border-border pb-2 mb-3">
         Raw evidence
       </h2>
       <Services services={services} />

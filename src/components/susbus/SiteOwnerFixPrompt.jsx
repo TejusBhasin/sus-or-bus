@@ -67,7 +67,7 @@ export default function SiteOwnerFixPrompt({ report }) {
                 <button
                   key={i}
                   onClick={() => toggle(i)}
-                  className="flex w-full items-start gap-2.5 rounded-lg border border-border bg-card/60 p-3 text-left hover:bg-secondary/60 transition-colors"
+                  className="flex w-full items-start gap-2.5 rounded-lg border border-border p-3 text-left hover:bg-secondary/60 transition-colors"
                 >
                   <span
                     className={cn(

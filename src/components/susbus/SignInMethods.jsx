@@ -49,8 +49,8 @@ export default function SignInMethods({ token, hasPassword, identities, busy, er
   const hasPlatformSignIn = (identities || []).some((i) => i && i.provider === 'platform');
 
   return (
-    <div className="rounded-2xl border border-border bg-card/60 backdrop-blur p-6 max-w-md">
-      <div className="text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground">ways to sign in</div>
+    <div className="rounded-xl border border-border bg-card p-6 max-w-md">
+      <div className="text-xs font-mono text-muted-foreground">ways to sign in</div>
       <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
         Connect any of these and signing in with it opens this same account.
       </p>

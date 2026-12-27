@@ -99,17 +99,13 @@ export default function Captcha() {
     <div className="min-h-screen bg-background text-foreground">
       <TopNav />
       <div className="mx-auto max-w-2xl px-5 py-12 pb-safe">
-        <div className="mb-3 flex items-center gap-2 font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">
-          <ShieldCheck className="h-4 w-4" />
-          human check
-        </div>
         <h1 className="text-4xl font-black tracking-tighter">Try the check</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
           This page is not linked anywhere. It runs the real challenge and verify endpoints, so whatever happens here is what a
           scripted client gets.
         </p>
 
-        <div className="mt-8 rounded-2xl border border-border bg-card/60 p-6 backdrop-blur">
+        <div className="mt-8 rounded-xl border border-border bg-card p-6">
           <div className="flex flex-wrap items-center gap-3">
             <Button type="button" onClick={start} disabled={busy}>
               {busy && phase === 'solving' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}

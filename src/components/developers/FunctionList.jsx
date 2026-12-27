@@ -59,7 +59,7 @@ const BADGE = {
 
 export default function FunctionList() {
   return (
-    <div className="rounded-2xl border border-border overflow-hidden">
+    <div className="rounded-xl border border-border overflow-hidden">
       <div className="divide-y divide-border">
         {FUNCTIONS.map((fn) => {
           const badge = BADGE[fn.access] || BADGE.app;
