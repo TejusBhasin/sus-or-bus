@@ -48,8 +48,7 @@ export default function Dashboard() {
             <ShieldAlert className="w-10 h-10 mx-auto text-amber-500" />
             <h1 className="mt-4 text-xl font-bold">Sign in to view your threat landscape</h1>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-              The dashboard is for accounts only. Checks themselves never need an account — your
-              history charts do.
+              Checks never need an account — the charts do.
             </p>
             <Button asChild className="mt-5">
               <Link to="/account">Go to account</Link>
@@ -65,7 +64,7 @@ export default function Dashboard() {
           <div className="mt-16 max-w-md mx-auto rounded-xl border border-border bg-card p-6 text-center">
             <h1 className="text-xl font-bold">No scans recorded yet</h1>
             <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-              Run a check from the home page first — your landscape fills in as you scan.
+              Run a check from the home page first.
             </p>
           </div>
         ) : stats ? (
@@ -74,7 +73,7 @@ export default function Dashboard() {
               <h1 className="text-3xl font-black tracking-tighter">Threat landscape</h1>
               <div className="flex items-center gap-3">
                 <NerdModeToggle mode={mode} onChange={setMode} />
-                <Button variant="outline" onClick={() => window.print()} className="bg-card/60">
+                <Button variant="outline" onClick={() => window.print()}>
                   <Printer className="w-4 h-4 mr-2" />
                   Print
                 </Button>

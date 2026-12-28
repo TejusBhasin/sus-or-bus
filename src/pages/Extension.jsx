@@ -8,32 +8,32 @@ const features = [
   {
     icon: MousePointerClick,
     title: 'Click interception',
-    text: 'When you click a link to another website, Sus or Bus steps in first and shows the site\u2019s rating before the page loads. Continue if it looks bus, cancel if it\u2019s sus.'
+    text: 'Click a link and the rating shows before the page loads. Continue or cancel.'
   },
   {
     icon: Zap,
     title: 'Cache + auto-scan',
-    text: 'Sites you\u2019ve checked before show their rating instantly. New sites are scanned automatically in the background — a few seconds the first time. Ratings stay fresh for 7 days.'
+    text: 'Checked sites show their rating instantly. New ones scan in the background and stay fresh for 7 days.'
   },
   {
     icon: ListChecks,
     title: 'Mini findings',
-    text: 'The popup shows the verdict (Valid or Not Valid), the safety score, and the top findings in plain language — plus a link to the full report right here on the Sus or Bus site.'
+    text: 'Verdict, score and top findings in plain language, with a link to the full report.'
   },
   {
     icon: Maximize2,
     title: 'Full-screen takeover',
-    text: 'Open a site directly — a pinned tab, bookmark, or typed address — and the full report covers the screen before you browse it. Safe sites get one big Proceed button.'
+    text: 'Open a site directly and the report covers the screen first. Safe sites get one Proceed button.'
   },
   {
     icon: ShieldCheck,
     title: 'Safer alternatives',
-    text: 'If a site is rated SUS, the proceed button shrinks and a one-tap lookup suggests well-known, safe websites that do the same job — in the popup and on reports in the app.'
+    text: 'A SUS site gets a one-tap lookup for safe sites that do the same job.'
   },
   {
     icon: History,
     title: 'Toolbar dashboard',
-    text: 'Click the Sus or Bus icon on the browser bar: see your recent verdicts, sign in or out of your account, and pause checks until a date and time you choose.'
+    text: 'Recent verdicts, account sign-in, and a pause switch.'
   }
 ];
 
@@ -46,13 +46,11 @@ const steps = [
 ];
 
 const notes = [
-  'Links within the site you\u2019re already on pass straight through — no popups.',
-  'Ctrl/Cmd-click and middle-click open new tabs directly, without the check.',
-  'Cached ratings live only on your device.',
-  'Google Search pages (www.google.com/search) are never checked — Sus or Bus stays out of the way there.',
-  'See "Don\u2019t ask again for this site" on any popup to whitelist a website — it will never be checked again.',
-  'An account is optional and never required for checking. Create one from the first popup to sync your safe-site and never-visit lists with this website.',
-  'Also on the Chrome Web Store — but updates reach this site 3–5 business days sooner, since every new version waits in Google\u2019s approval queue.',
+  'Links within the site you\u2019re on pass straight through.',
+  'Ctrl/Cmd-click and middle-click open new tabs without the check.',
+  'Google Search pages are never checked.',
+  '\u201cDon\u2019t ask again for this site\u201d whitelists a site for good.',
+  'An account is optional — it syncs your lists with this website.',
   'For people only: AI agents, bots and automation may not use this extension. Organizations that are not non-profits need a written agreement first.'
 ];
 
@@ -73,24 +71,16 @@ export default function Extension() {
           <ArrowDown className="w-3.5 h-3.5" />
           See the app
         </a>
-        <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-3">
-          <Puzzle className="w-4 h-4" />
-          browser extension
-        </div>
         <h1 className="text-4xl font-black tracking-tighter">
           <span className="text-red-500 dark:text-red-400">Sus</span>
           <span className="text-muted-foreground/60 mx-2 font-normal lowercase">or</span>
           <span className="text-emerald-500 dark:text-emerald-400">Bus</span>{' '}
           for Chrome
         </h1>
-        <p className="mt-3 text-lg text-muted-foreground font-mono">Know before you click.</p>
 
         {/* Download */}
         <div className="mt-8 rounded-xl border border-border bg-card p-6 text-center">
           <Chrome className="w-8 h-8 mx-auto text-muted-foreground" />
-          <p className="mt-3 text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
-            Check any website's SUS or BUS rating before you open it — right in your browser.
-          </p>
           <a
             href="/extension/sus-or-bus.zip"
             download
@@ -109,8 +99,7 @@ export default function Extension() {
             Get it on the Chrome Web Store
           </a>
           <p className="mt-3 text-xs text-muted-foreground font-mono leading-relaxed max-w-md mx-auto">
-            New pushes and updates land here on the site 3–5 business days sooner than on the store —
-            every version has to sit in Google's approval queue first.
+            Site downloads get updates 3–5 days before the store.
           </p>
           <p className="mt-2 text-xs text-muted-foreground font-mono">sus-or-bus.zip · v1.6.4 · free</p>
         </div>
@@ -122,13 +111,9 @@ export default function Extension() {
             what it is
           </div>
           <p className="text-muted-foreground leading-relaxed text-[15px]">
-            Sus or Bus for Chrome is a browser extension that checks the websites you're about to
-            open — before you open them. Click a link to another site and the extension pauses for a
-            moment, shows that site's SUS or BUS rating in the corner, and lets you decide:
-            continue or cancel. Open a site directly — a pinned tab, bookmark, or typed address —
-            and the full report covers the screen until you choose to proceed. It uses the same
-            safety engine as this app, so the rating you see in the popup is the same analysis you
-            get here — with the full report one tap away. Every site scan also reads the site’s own terms & conditions and privacy policy and tells you what they really mean — warnings or green lights included.
+            It checks a site before you open it: click a link and the rating appears in the corner,
+            then you continue or cancel. Open a site directly and the full report covers the screen
+            until you proceed. Same engine as this app, terms and privacy policy included.
           </p>
         </section>
 
@@ -195,8 +180,7 @@ export default function Extension() {
           <div className="rounded-xl border border-border bg-card p-6 text-center">
             <Compass className="w-8 h-8 mx-auto text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
-              The same extension is available for Safari on macOS — Safari just needs a one-time
-              conversion on your Mac (free, no App Store account needed).
+              The same extension for Safari on macOS needs a one-time conversion on your Mac.
             </p>
             <a
               href="/extension/sus-or-bus-safari.zip"
@@ -233,7 +217,7 @@ export default function Extension() {
           <div className="rounded-xl border border-border bg-card p-6 text-center">
             <Smartphone className="w-8 h-8 mx-auto text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
-              Sus or Bus also runs as an iOS app — check links on the go, right from your phone.
+              Also on iOS.
             </p>
             <a
               href="https://apps.apple.com/nz/app/sus-or-bus/id6808757038"

@@ -203,14 +203,9 @@ export default function Account() {
       <div className="relative max-w-2xl mx-auto px-5 py-8 flex-1 w-full">
         {!session ? (
           <>
-            <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-3">
-              <ShieldCheck className="w-4 h-4" />
-              account
-            </div>
             <h1 className="text-3xl font-black tracking-tighter">Sign in to sync</h1>
-            <p className="mt-2 text-sm text-muted-foreground leading-relaxed max-w-md">
-              Optional — checking sites never needs an account. An account syncs your safe-site and
-              never-visit lists between the browser extension and this site.
+            <p className="mt-2 text-sm text-muted-foreground max-w-md">
+              Optional. Syncs your safe-site and never-visit lists with the extension.
             </p>
 
             {finishing ? (
@@ -245,12 +240,11 @@ export default function Account() {
                   </Button>
                 </div>
 
-                <p className="mt-4 text-xs text-muted-foreground leading-relaxed">
+                <p className="mt-4 text-xs text-muted-foreground">
                   Forgot your password?{" "}
                   <Link to="/login?mode=recovery" className="text-primary font-medium hover:underline">
                     Use a recovery code
-                  </Link>{" "}
-                  to sign back in and choose a new one.
+                  </Link>
                 </p>
               </div>
             )}
@@ -258,13 +252,7 @@ export default function Account() {
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-2">
-                  <Mail className="w-3.5 h-3.5" />
-                  signed in
-                </div>
-                <h1 className="text-2xl font-black tracking-tighter break-all">{session.email}</h1>
-              </div>
+              <h1 className="text-2xl font-black tracking-tighter break-all">{session.email}</h1>
               <Button variant="outline" size="sm" onClick={signOut} className="border-border text-foreground hover:bg-secondary">
                 <LogOut className="w-3.5 h-3.5 mr-1.5" />
                 Sign out
@@ -273,21 +261,15 @@ export default function Account() {
 
             {extSignedIn && (
               <p className="mt-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
-                Signed in — the Sus or Bus browser extension now uses this account too. Reopen the
-                extension popup to see it.
+                Signed in — the extension now uses this account too.
               </p>
             )}
 
-            <p className="mt-3 text-sm text-muted-foreground leading-relaxed max-w-lg">
-              These lists sync to the browser extension: whitelisted sites are never checked, and
-              blacklisted sites warn you never to visit them.
-            </p>
-
             <Link
               to="/dashboard"
-              className="inline-flex items-center gap-1.5 mt-4 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+              className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
             >
-              Open your threat-landscape dashboard →
+              Threat landscape →
             </Link>
 
             {session.mustSetPassword && (
@@ -305,7 +287,7 @@ export default function Account() {
                 <RecoveryCodeNotice code={recoveryCodeValue} />
                 <button
                   onClick={() => setRecoveryCodeValue('')}
-                  className="mt-3 text-xs font-mono uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+                  className="mt-3 text-xs font-mono text-muted-foreground hover:text-foreground transition-colors"
                 >
                   I&apos;ve saved it — dismiss
                 </button>
@@ -314,16 +296,16 @@ export default function Account() {
 
             <div className="mt-6 space-y-4">
               <AccountListEditor
-                title="Whitelist — never check these sites"
-                hint="Sus or Bus stays completely out of the way on these sites."
+                title="Whitelist"
+                hint="Never checked."
                 items={lists.whitelist}
                 onAdd={(v) => addToList('whitelist', v)}
                 onRemove={(o) => removeFromList('whitelist', o)}
                 saving={saving}
               />
               <AccountListEditor
-                title="Blacklist — never visit these sites"
-                hint="A full-screen warning stops you before opening these sites, on the web and in the extension."
+                title="Blacklist"
+                hint="Full-screen warning before they open."
                 items={lists.blacklist}
                 onAdd={(v) => addToList('blacklist', v)}
                 onRemove={(o) => removeFromList('blacklist', o)}

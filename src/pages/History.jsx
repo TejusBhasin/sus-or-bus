@@ -125,15 +125,12 @@ export default function History() {
       <TopNav />
       <div className="max-w-2xl mx-auto px-5 py-8 pb-safe">
         <h1 className="text-3xl font-black tracking-tighter">Report history</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          The verdicts saved on this device, newest first. On device and/or account checks only, and you can download yours as a CSV.
-        </p>
         <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link
             to="/dashboard"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
           >
-            View your threat landscape dashboard →
+            Threat landscape →
           </Link>
 
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
