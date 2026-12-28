@@ -140,7 +140,7 @@ export default function TechnicalDetails({ headers, chain, trust }) {
       {trust && <TrustBlock trust={trust} />}
       {hops.length > 1 && (
         <div className="mt-3 rounded-lg border border-border bg-card p-4">
-          <h3 className="text-xs font-semibold text-muted-foreground">Redirect chain</h3>
+          <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Redirect chain</h3>
           <ol className="mt-2 space-y-1 text-xs font-mono text-muted-foreground break-all">
             {hops.map((u, i) => <li key={i}>{i + 1}. {u}</li>)}
           </ol>
