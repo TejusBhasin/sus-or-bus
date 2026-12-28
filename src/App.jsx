@@ -49,7 +49,6 @@ const CacGame = lazyWithRetry(() => import('@/pages/CacGame'));
 const History = lazyWithRetry(() => import('@/pages/History'));
 const Dashboard = lazyWithRetry(() => import('@/pages/Dashboard'));
 const DeveloperDocs = lazyWithRetry(() => import('@/pages/DeveloperDocs'));
-const Captcha = lazyWithRetry(() => import('@/pages/Captcha'));
 import { LanguageProvider } from '@/lib/i18n';
 import { ThemeProvider } from '@/lib/theme';
 
@@ -110,8 +109,6 @@ const AnimatedRoutes = () => {
             <Route path="/FAQ" element={<Faq />} />
             <Route path="/extension" element={<Extension />} />
             <Route path="/developers" element={<DeveloperDocs />} />
-            {/* Hidden trial page for the human check: not linked from anywhere */}
-            <Route path="/capcha" element={<Captcha />} />
             <Route path="/quicklinks" element={<QuickLinks />} />
             <Route path="/quicklinks/play" element={<CacGame />} />
             <Route path="/caclinks" element={<Navigate to="/quicklinks" replace />} />
