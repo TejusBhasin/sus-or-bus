@@ -51,7 +51,7 @@ const notes = [
   'Google Search pages are never checked.',
   '\u201cDon\u2019t ask again for this site\u201d whitelists a site for good.',
   'An account is optional — it syncs your lists with this website.',
-  'For people only: AI agents, bots and automation may not use this extension. Organizations that are not non-profits need a written agreement first.'
+  'For people only: AI agents, bots and automation may not use this extension. Organizations outside non-profits and US government need a written agreement first.'
 ];
 
 export default function Extension() {

@@ -30,7 +30,7 @@ const sections = [
   },
   {
     h: '6. Organizations and Commercial Use',
-    p: 'Sus or Bus is free for individuals and for non-profit organizations. Any other organization, meaning any company, agency, contractor, or team that is not a non-profit, may not use the Service, the browser extension, or the public API until it has contacted us at TejusBhasin17@gmail.com and reached a written agreement with us. Use by such an organization without an agreement is a breach of these Terms, and access may be suspended without notice.'
+    p: 'Sus or Bus is free for individuals, for non-profit organizations, and for United States government: federal, state, local, tribal, and territorial agencies, their political subdivisions such as counties, cities, towns, school districts, and authorities, and the affiliates and contractors acting on their behalf. Any other organization, meaning any company, contractor, or team that is not one of those, may not use the Service, the browser extension, or the public API until it has contacted us at TejusBhasin17@gmail.com and reached a written agreement with us. Use by such an organization without an agreement is a breach of these Terms, and access may be suspended without notice.'
   },
   {
     h: '7. User Content',
@@ -68,7 +68,7 @@ export default function Terms() {
           legal
         </div>
         <h1 className="text-4xl font-black tracking-tighter">{t('terms_title')}</h1>
-        <p className="mt-2 text-sm text-muted-foreground font-mono">{t('last_updated')}: December 26, 2026</p>
+        <p className="mt-2 text-sm text-muted-foreground font-mono">{t('last_updated')}: December 28, 2026</p>
 
         <div className="mt-10 space-y-8">
           {sections.map((s, i) => (

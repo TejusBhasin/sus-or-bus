@@ -32,12 +32,13 @@ export default function Enterprise() {
         </div>
         <h1 className="text-4xl font-black tracking-tighter">Enterprise</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-          Sus or Bus is free for people and for non-profits. Any other organization needs a written agreement with us before it
-          uses the site, the browser extension, or the API.
+          Sus or Bus is free for people, for non-profits, and for US government: federal, state, local, tribal and territorial
+          agencies, their subdivisions, and the contractors and affiliates working for them. Any other organization needs a written
+          agreement with us before it uses the site, the browser extension, or the API.
         </p>
 
         <div className="mt-8 rounded-xl border border-border bg-card p-6">
-          <p className="text-sm font-semibold text-foreground">Not a non-profit? Talk to us first.</p>
+          <p className="text-sm font-semibold text-foreground">Not a non-profit or a government body? Talk to us first.</p>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             Send one email saying who you are and what you want to do. We agree on the terms in writing, and then you can use it.
             Until that agreement exists, use by your organization is not permitted.
@@ -56,13 +57,16 @@ export default function Enterprise() {
           <ul className="space-y-2">
             <Item>Individuals checking their own links, messages, files, and code.</Item>
             <Item>Non-profit organizations, for their own work.</Item>
+            <Item>US government agencies at every level: federal, state, local, tribal and territorial.</Item>
+            <Item>Their subdivisions: counties, cities, towns, school districts and authorities.</Item>
+            <Item>Contractors and affiliates acting on a government body's behalf.</Item>
             <Item>Students and educators using it for learning.</Item>
           </ul>
         </Section>
 
         <Section icon={Building2} title="who needs an agreement">
           <ul className="space-y-2">
-            <Item>Any company, agency, contractor, or team that is not a non-profit.</Item>
+            <Item>Any other company, contractor, or team, including contractors using it for their own commercial work.</Item>
             <Item>Any organization using Sus or Bus as part of paid work or a product it sells.</Item>
             <Item>Any organization that wants checks in volume, through the extension or the API.</Item>
           </ul>
