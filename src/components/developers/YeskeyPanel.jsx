@@ -100,7 +100,7 @@ export default function YeskeyPanel() {
   };
 
   const shell = (children) => (
-    <div className="rounded-xl border border-border bg-card p-6">
+    <div className="rounded-2xl border border-border bg-card/60 backdrop-blur p-6">
       <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-4">
         <KeyRound className="w-4 h-4" />
         get a yeskey

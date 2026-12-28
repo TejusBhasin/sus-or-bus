@@ -8,7 +8,7 @@ export default function RoundCard({ question, step, verdict, reasonId, isLast, o
   const verdictOk = verdict === question.verdict;
 
   return (
-    <div className="rounded-xl border border-border bg-card p-5">
+    <div className="rounded-2xl border border-border bg-card/60 backdrop-blur p-5">
       <div className="flex items-center justify-between gap-3">
         <span className="font-mono text-sm">{question.host}</span>
         <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-muted-foreground">

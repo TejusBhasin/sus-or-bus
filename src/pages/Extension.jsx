@@ -79,7 +79,7 @@ export default function Extension() {
         </h1>
 
         {/* Download */}
-        <div className="mt-8 rounded-xl border border-border bg-card p-6 text-center">
+        <div className="mt-8 rounded-2xl border border-border bg-card/60 backdrop-blur p-6 text-center">
           <Chrome className="w-8 h-8 mx-auto text-muted-foreground" />
           <a
             href="/extension/sus-or-bus.zip"
@@ -106,7 +106,7 @@ export default function Extension() {
 
         {/* What it is */}
         <section className="mt-12">
-          <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-4">
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-4">
             <ShieldAlert className="w-4 h-4" />
             what it is
           </div>
@@ -119,7 +119,7 @@ export default function Extension() {
 
         {/* How it works */}
         <section className="mt-12">
-          <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-4">
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-4">
             <Zap className="w-4 h-4" />
             how it works
           </div>
@@ -127,7 +127,7 @@ export default function Extension() {
             {features.map((f) => {
               const Icon = f.icon;
               return (
-                <div key={f.title} className="rounded-lg border border-border p-5">
+                <div key={f.title} className="rounded-xl border border-border bg-card/60 p-5">
                   <div className="flex items-center gap-2 mb-2">
                     <Icon className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
                     <h3 className="font-semibold">{f.title}</h3>
@@ -141,11 +141,11 @@ export default function Extension() {
 
         {/* Install */}
         <section className="mt-12">
-          <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-4">
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-4">
             <Download className="w-4 h-4" />
             install in 5 steps
           </div>
-          <ol className="rounded-xl border border-border bg-card divide-y divide-border">
+          <ol className="rounded-2xl border border-border bg-card/60 divide-y divide-border">
             {steps.map((s, i) => (
               <li key={i} className="flex items-start gap-4 p-5">
                 <span className="font-mono text-xs text-muted-foreground pt-1">{String(i + 1).padStart(2, '0')}</span>
@@ -157,7 +157,7 @@ export default function Extension() {
 
         {/* Good to know */}
         <section className="mt-12">
-          <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-4">
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-4">
             <CheckCircle2 className="w-4 h-4" />
             good to know
           </div>
@@ -173,11 +173,11 @@ export default function Extension() {
 
         {/* Safari */}
         <section className="mt-12">
-          <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-4">
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-4">
             <Compass className="w-4 h-4" />
             safari users
           </div>
-          <div className="rounded-xl border border-border bg-card p-6 text-center">
+          <div className="rounded-2xl border border-border bg-card/60 backdrop-blur p-6 text-center">
             <Compass className="w-8 h-8 mx-auto text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
               The same extension for Safari on macOS needs a one-time conversion on your Mac.
@@ -192,7 +192,7 @@ export default function Extension() {
             </a>
             <p className="mt-2 text-xs text-muted-foreground font-mono">sus-or-bus-safari.zip · v1.5.5 · macOS 12+</p>
           </div>
-          <ol className="mt-4 rounded-xl border border-border bg-card divide-y divide-border">
+          <ol className="mt-4 rounded-2xl border border-border bg-card/60 divide-y divide-border">
             {[
               'Download the Safari .zip above and unzip it on your Mac.',
               'Install Xcode from the Mac App Store (free), then open Terminal.',
@@ -210,11 +210,11 @@ export default function Extension() {
 
         {/* iOS app */}
         <section id="the-app" className="mt-12">
-          <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-4">
+          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-4">
             <Smartphone className="w-4 h-4" />
             on your phone
           </div>
-          <div className="rounded-xl border border-border bg-card p-6 text-center">
+          <div className="rounded-2xl border border-border bg-card/60 backdrop-blur p-6 text-center">
             <Smartphone className="w-8 h-8 mx-auto text-muted-foreground" />
             <p className="mt-3 text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
               Also on iOS.
@@ -235,7 +235,7 @@ export default function Extension() {
         <section className="mt-12">
           <Link
             to="/developers"
-            className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card p-5 transition-colors hover:bg-card"
+            className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-card/60 backdrop-blur p-5 transition-colors hover:bg-card"
           >
             <div className="flex items-center gap-3">
               <Code2 className="w-5 h-5 text-muted-foreground" />

@@ -26,7 +26,7 @@ export default function ShareButtons({ report }) {
     'inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:text-foreground hover:bg-secondary';
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-xs font-medium text-muted-foreground">Share this verdict</span>
+      <span className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground">Share this verdict</span>
       {channels.map(({ name, icon: Icon, href }) => (
         <a
           key={name}

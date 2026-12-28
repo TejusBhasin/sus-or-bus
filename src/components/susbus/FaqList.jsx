@@ -19,7 +19,7 @@ export default function FaqList({ query = '' }) {
 
   if (categories.length === 0) {
     return (
-      <p className="border-y border-border py-6 text-sm text-muted-foreground text-center">
+      <p className="rounded-2xl border border-border bg-card/60 p-6 text-sm text-muted-foreground text-center">
         No answers match your search — try different keywords, or email support@susorbus.com.
       </p>
     );
@@ -29,10 +29,10 @@ export default function FaqList({ query = '' }) {
     <div className="space-y-10">
       {categories.map((cat) => (
         <section key={cat.id}>
-          <h2 className="text-xs font-mono text-muted-foreground mb-3">
+          <h2 className="text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-3">
             {cat.title}
           </h2>
-          <div className="border-y border-border px-1">
+          <div className="rounded-2xl border border-border bg-card/60 backdrop-blur px-5">
             <Accordion type="single" collapsible className="w-full">
               {cat.items.map((item, i) => (
                 <AccordionItem key={i} value={`${cat.id}-${i}`}>

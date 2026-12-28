@@ -1,6 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Chrome, Smartphone } from 'lucide-react';
+import {
+  Info,
+  ListChecks,
+  Scale,
+  BookOpen,
+  Chrome,
+  Smartphone,
+  CheckCircle2,
+  AlertTriangle,
+  Sparkles
+} from 'lucide-react';
 
 // The marketing sections under the analyzer, set like the rest of the site:
 // a heading, a paragraph, rules between blocks. No icon chips, no card grid.
@@ -26,29 +36,36 @@ const steps = [
 
 const verdicts = [
   {
-    tone: 'text-emerald-600 dark:text-emerald-400',
+    icon: CheckCircle2,
+    tone: 'text-emerald-500 dark:text-emerald-400',
     title: 'BUS — looks legit',
     text: 'No red flags found. Safe to use — but keep your wits about you when logging in or paying anywhere.'
   },
   {
-    tone: 'text-red-600 dark:text-red-400',
+    icon: AlertTriangle,
+    tone: 'text-red-500 dark:text-red-400',
     title: 'SUS — proceed with caution',
     text: 'Red flags found. Stop and reconsider — or jump to one of the suggested safer alternatives on the report.'
   }
 ];
 
-function Kicker({ children }) {
-  return <p className="mb-3 font-mono text-[11px] text-muted-foreground">{children}</p>;
+function SectionLabel({ icon: Icon, children }) {
+  return (
+    <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-4">
+      <Icon className="w-4 h-4" />
+      {children}
+    </div>
+  );
 }
 
 export default function HomeSections() {
   return (
-    <div className="pt-12 space-y-14">
+    <div className="pt-10 space-y-14">
       {/* About */}
-      <section className="border-t border-border pt-8">
-        <Kicker>about</Kicker>
-        <h2 className="mb-3 text-2xl font-black tracking-tight">One question: is it safe?</h2>
-        <p className="text-[15px] leading-relaxed text-muted-foreground">
+      <section>
+        <SectionLabel icon={Info}>about</SectionLabel>
+        <h2 className="text-2xl font-black tracking-tight mb-3">One question: is it safe?</h2>
+        <p className="text-muted-foreground leading-relaxed text-[15px]">
           Sus or Bus is a free web-safety analyzer. Paste in a link, an email, code, a document, or any text, and it looks for
           scams, phishing, trackers, and other sketchy behavior — then gives you one honest verdict:{' '}
           <span className="font-semibold text-emerald-500 dark:text-emerald-400">BUS</span> (looks legit) or{' '}
@@ -58,16 +75,18 @@ export default function HomeSections() {
       </section>
 
       {/* How to use */}
-      <section className="border-t border-border pt-8">
-        <Kicker>how to use</Kicker>
-        <h2 className="mb-5 text-2xl font-black tracking-tight">From sketchy link to verdict in seconds</h2>
-        <ol className="divide-y divide-border border-y border-border">
+      <section>
+        <SectionLabel icon={ListChecks}>how to use</SectionLabel>
+        <h2 className="text-2xl font-black tracking-tight mb-5">From sketchy link to verdict in seconds</h2>
+        <ol className="grid gap-3">
           {steps.map((s, i) => (
-            <li key={s.title} className="flex items-start gap-4 py-4">
-              <span className="pt-0.5 font-mono text-[11px] text-muted-foreground">{String(i + 1).padStart(2, '0')}</span>
-              <div>
-                <h3 className="mb-1 font-semibold">{s.title}</h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">{s.text}</p>
+            <li key={s.title} className="rounded-xl border border-border bg-card/60 p-5">
+              <div className="flex items-start gap-4">
+                <span className="font-mono text-xs text-muted-foreground pt-0.5">{String(i + 1).padStart(2, '0')}</span>
+                <div>
+                  <h3 className="font-semibold mb-1">{s.title}</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{s.text}</p>
+                </div>
               </div>
             </li>
           ))}
@@ -75,32 +94,41 @@ export default function HomeSections() {
       </section>
 
       {/* How to interpret */}
-      <section className="border-t border-border pt-8">
-        <Kicker>how to interpret</Kicker>
-        <h2 className="mb-5 text-2xl font-black tracking-tight">What the verdict means</h2>
-        <div className="grid gap-6 sm:grid-cols-2">
-          {verdicts.map((v) => (
-            <div key={v.title}>
-              <h3 className={`mb-1 font-semibold ${v.tone}`}>{v.title}</h3>
-              <p className="text-sm leading-relaxed text-muted-foreground">{v.text}</p>
+      <section>
+        <SectionLabel icon={Scale}>how to interpret</SectionLabel>
+        <h2 className="text-2xl font-black tracking-tight mb-5">What the verdict means</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {verdicts.map((v) => {
+            const Icon = v.icon;
+            return (
+              <div key={v.title} className="rounded-xl border border-border bg-card/60 p-5">
+                <div className="flex items-center gap-2 mb-2">
+                  <Icon className={`w-4 h-4 ${v.tone}`} />
+                  <h3 className="font-semibold">{v.title}</h3>
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">{v.text}</p>
+              </div>
+            );
+          })}
+          <div className="rounded-xl border border-border bg-card/60 p-5 sm:col-span-2">
+            <div className="flex items-center gap-2 mb-2">
+              <Sparkles className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
+              <h3 className="font-semibold">The score and the findings</h3>
             </div>
-          ))}
-        </div>
-        <div className="mt-6 border-t border-border pt-4">
-          <h3 className="mb-1 font-semibold">The score and the findings</h3>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Every report carries a 0–100 safety score — the higher, the safer — plus findings marked good, warning, or bad. Green
-            flags are the reassuring parts; red flags are the reasons a site earned its SUS. Flip on nerd mode in settings to see
-            the technical version of each one.
-          </p>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              Every report carries a 0–100 safety score — the higher, the safer — plus findings marked
+              good, warning, or bad. Green flags are the reassuring parts; red flags are the reasons a
+              site earned its SUS. Flip on nerd mode in settings to see the technical version of each one.
+            </p>
+          </div>
         </div>
       </section>
 
       {/* Our story */}
-      <section className="border-t border-border pt-8">
-        <Kicker>our story</Kicker>
-        <h2 className="mb-3 text-2xl font-black tracking-tight">Built in the open</h2>
-        <p className="text-[15px] leading-relaxed text-muted-foreground">
+      <section>
+        <SectionLabel icon={BookOpen}>our story</SectionLabel>
+        <h2 className="text-2xl font-black tracking-tight mb-3">Built in the open</h2>
+        <p className="text-muted-foreground leading-relaxed text-[15px]">
           Sus or Bus started as a small tool to answer one question friends kept asking: &ldquo;is this link safe?&rdquo; It grew
           into a full safety engine — this website, a Chrome and Safari extension, and an iOS app — all built by a student
           developer, in the open. The whole project is open source under MIT, so anyone can read exactly how a verdict gets made.
@@ -108,15 +136,15 @@ export default function HomeSections() {
       </section>
 
       {/* CTA */}
-      <section className="border-t border-border pt-8 text-center">
-        <h2 className="mb-2 text-xl font-black tracking-tight">Take Sus or Bus with you</h2>
-        <p className="mx-auto mb-5 max-w-md text-sm leading-relaxed text-muted-foreground">
+      <section className="rounded-2xl border border-border bg-card/60 backdrop-blur p-6 text-center">
+        <h2 className="text-xl font-black tracking-tight mb-2">Take Sus or Bus with you</h2>
+        <p className="text-sm text-muted-foreground leading-relaxed max-w-md mx-auto mb-5">
           Check sites before you even open them — in your browser or right on your phone.
         </p>
-        <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
           <Link
             to="/extension"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            className="inline-flex items-center justify-center gap-2 min-h-12 px-6 rounded-xl bg-primary text-primary-foreground font-semibold text-base hover:bg-primary/90 transition-colors"
           >
             <Chrome className="w-4 h-4" />
             Get the extension
@@ -125,7 +153,7 @@ export default function HomeSections() {
             href="https://apps.apple.com/nz/app/sus-or-bus/id6808757038"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-border px-6 text-base font-semibold text-foreground transition-colors hover:bg-secondary/60"
+            className="inline-flex items-center justify-center gap-2 min-h-12 px-6 rounded-xl border border-border bg-secondary/60 text-foreground font-semibold text-base hover:bg-secondary transition-colors"
           >
             <Smartphone className="w-4 h-4" />
             Download on the App Store

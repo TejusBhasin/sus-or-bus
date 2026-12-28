@@ -134,7 +134,7 @@ export default function CookieConsent() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="cookie-consent-title"
-        className="relative w-full max-w-md max-h-[85vh] overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-lg"
+        className="relative w-full max-w-md max-h-[85vh] overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl"
       >
         <p id="cookie-consent-title" className="text-base font-semibold">Cookies on Sus or Bus</p>
         <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">

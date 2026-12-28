@@ -31,8 +31,8 @@ export default function AlternativesCard({ url, context }) {
   }, [url]);
 
   return (
-    <div className="rounded-xl border border-border p-5">
-      <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-3">
+    <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5">
+      <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground mb-3">
         <ShieldCheck className="w-3.5 h-3.5" />
         safer alternatives
       </div>
@@ -77,7 +77,7 @@ export default function AlternativesCard({ url, context }) {
                 href={a.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block rounded-lg border border-border p-4 hover:bg-secondary/40 transition-colors"
+                className="block rounded-xl border border-border bg-card/60 p-4 hover:bg-card transition-colors"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-foreground">{a.name}</span>

@@ -20,9 +20,9 @@ export default function TermsPrivacyCard({ tp, mode = 'simple' }) {
   const showTech = mode === 'nerd' || mode === 'both';
 
   return (
-    <div className="border-t border-border pt-5">
+    <div className="rounded-2xl border border-border bg-card/60 backdrop-blur p-5">
       <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground">
           <Scale className="w-3.5 h-3.5" />
           terms & privacy check
         </div>

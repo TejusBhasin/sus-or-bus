@@ -212,6 +212,13 @@ export default function Report() {
 
   return (
     <div className="min-h-screen bg-background text-foreground relative flex flex-col pt-safe">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div
+          className="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[600px] rounded-full blur-[130px]"
+          style={{ background: isBus ? 'rgba(52,211,153,0.08)' : 'rgba(248,113,113,0.09)' }}
+        />
+      </div>
+
       <div className="relative max-w-2xl mx-auto px-5 py-8 flex-1 w-full">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
           <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
@@ -224,7 +231,7 @@ export default function Report() {
             <Link
               to="/settings"
               aria-label="Settings"
-              className="inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+              className="inline-flex items-center justify-center min-h-11 min-w-11 rounded-lg border border-border bg-card/60 backdrop-blur text-muted-foreground hover:text-foreground hover:bg-secondary/70 transition-colors"
             >
               <Settings className="w-4 h-4" />
             </Link>
@@ -233,7 +240,7 @@ export default function Report() {
         </div>
 
         {/* Verdict hero */}
-        <div className="mb-6 border-b border-border pb-6">
+        <div className="rounded-2xl border border-border bg-card/60 backdrop-blur p-6 sm:p-8 mb-6">
           <div className="flex flex-col sm:flex-row items-center gap-6">
             <ScoreGauge score={report.score} verdict={report.verdict} label={scoreLabel} />
             <div className="flex-1 text-center sm:text-left">
@@ -241,7 +248,9 @@ export default function Report() {
               {(nerdMode === 'simple' || nerdMode === 'both') && report.simple_summary && (
                 <div className="mt-4 leading-relaxed">
                   {nerdMode === 'both' && (
-                    <span className="mr-2 font-mono text-xs text-muted-foreground">simple</span>
+                    <span className="inline-flex items-center gap-1 mr-2 text-xs uppercase tracking-wider font-mono text-emerald-600 dark:text-emerald-400/70">
+                      <User className="w-3 h-3 inline" />simple
+                    </span>
                   )}
                   <p className={nerdMode === 'both' ? 'inline text-foreground' : 'text-foreground'}>{report.simple_summary}</p>
                 </div>
@@ -249,36 +258,43 @@ export default function Report() {
               {(nerdMode === 'nerd' || nerdMode === 'both') && (
                 <div className={nerdMode === 'both' ? 'mt-2 leading-relaxed' : 'mt-4 leading-relaxed'}>
                   {nerdMode === 'both' && (
-                    <span className="mr-2 font-mono text-xs text-muted-foreground">nerd</span>
+                    <span className="inline-flex items-center gap-1 mr-2 text-xs uppercase tracking-wider font-mono text-indigo-600 dark:text-indigo-400/70">
+                      <Brain className="w-3 h-3 inline" />nerd
+                    </span>
                   )}
                   <p className={nerdMode === 'both' ? 'inline text-muted-foreground' : 'text-foreground'}>{report.summary}</p>
                 </div>
               )}
               <div className="mt-4 flex flex-wrap items-center gap-2 justify-center sm:justify-start">
-                <span className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider font-mono text-muted-foreground border border-border rounded px-2 py-1">
                   <Icon className="w-3 h-3" />
                   {t(typeLabelKey[report.input_type] || 'tab_text')}
-                  {created && <span> · {created}</span>}
                 </span>
+                {created && (
+                  <span className="inline-flex items-center gap-1.5 text-xs uppercase tracking-wider font-mono text-muted-foreground">
+                    <Clock className="w-3 h-3" />
+                    {created}
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
           {/* Action bar */}
           <div className="mt-6 flex flex-wrap gap-2 justify-center sm:justify-start">
-            <Button variant="outline" size="sm" onClick={handleRerun} disabled={rerunning} className="border-border text-foreground hover:bg-secondary">
+            <Button variant="outline" size="sm" onClick={handleRerun} disabled={rerunning} className="bg-card/60 border-border text-foreground hover:bg-secondary">
               <RotateCw className="w-3.5 h-3.5 mr-1.5" />
               {t('rerun_scan')}
             </Button>
-            <Button variant="outline" size="sm" onClick={handleShare} className="border-border text-foreground hover:bg-secondary">
+            <Button variant="outline" size="sm" onClick={handleShare} className="bg-card/60 border-border text-foreground hover:bg-secondary">
               <Share2 className="w-3.5 h-3.5 mr-1.5" />
               {t('share')}
             </Button>
-            <Button variant="outline" size="sm" onClick={handleCopyVerdict} className="border-border text-foreground hover:bg-secondary">
+            <Button variant="outline" size="sm" onClick={handleCopyVerdict} className="bg-card/60 border-border text-foreground hover:bg-secondary">
               <Copy className="w-3.5 h-3.5 mr-1.5" />
               {t('copy_verdict')}
             </Button>
-            <Button variant="outline" size="sm" onClick={handleExportPdf} className="border-border text-foreground hover:bg-secondary">
+            <Button variant="outline" size="sm" onClick={handleExportPdf} className="bg-card/60 border-border text-foreground hover:bg-secondary">
               <Download className="w-3.5 h-3.5 mr-1.5" />
               {t('export_pdf')}
             </Button>
@@ -288,18 +304,29 @@ export default function Report() {
           </div>
         </div>
 
-        {/* Finding counts, set as one ruled strip */}
-        <div className="mb-6 grid grid-cols-3 divide-x divide-border border-y border-border">
-          {[
-            { key: 'good', label: 'good', tone: 'text-emerald-600 dark:text-emerald-400' },
-            { key: 'warning', label: 'warning', tone: 'text-amber-600 dark:text-amber-400' },
-            { key: 'bad', label: 'bad', tone: 'text-red-600 dark:text-red-400' }
-          ].map((c) => (
-            <div key={c.key} className="py-3 text-center">
-              <div className={`font-mono text-2xl font-semibold ${c.tone}`}>{counts[c.key]}</div>
-              <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{c.label}</div>
+        {/* Finding stats */}
+        <div className="grid grid-cols-3 gap-2 mb-6">
+          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-center">
+            <div className="flex items-center justify-center gap-1 text-emerald-500 dark:text-emerald-400">
+              <CheckCircle2 className="w-4 h-4" />
+              <span className="text-2xl font-bold">{counts.good}</span>
             </div>
-          ))}
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-mono">good</span>
+          </div>
+          <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-center">
+            <div className="flex items-center justify-center gap-1 text-amber-500 dark:text-amber-400">
+              <AlertTriangle className="w-4 h-4" />
+              <span className="text-2xl font-bold">{counts.warning}</span>
+            </div>
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-mono">warning</span>
+          </div>
+          <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-center">
+            <div className="flex items-center justify-center gap-1 text-red-500 dark:text-red-400">
+              <XCircle className="w-4 h-4" />
+              <span className="text-2xl font-bold">{counts.bad}</span>
+            </div>
+            <span className="text-xs uppercase tracking-wider text-muted-foreground font-mono">bad</span>
+          </div>
         </div>
 
         {report.scan && (
@@ -339,8 +366,11 @@ export default function Report() {
 
         {/* Preview meta (URL) */}
         {report.input_type === 'url' && (report.preview_title || report.preview_description) && (
-          <div className="mb-6 border-t border-border pt-5">
-            <h2 className="mb-3 text-sm font-semibold text-foreground">{t('preview')}</h2>
+          <div className="rounded-2xl border border-border bg-card/60 p-5 mb-6">
+            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground mb-3">
+              <Globe className="w-3.5 h-3.5" />
+              {t('preview')}
+            </div>
             <h3 className="font-semibold text-foreground truncate">{report.preview_title || report.url}</h3>
             {report.preview_description && (
               <p className="mt-1 text-sm text-muted-foreground line-clamp-3">{report.preview_description}</p>
@@ -360,7 +390,7 @@ export default function Report() {
         )}
 
         {/* Tabs */}
-        <div className="mb-5 flex gap-6 border-b border-border" role="tablist">
+        <div className="flex gap-1 mb-5 p-1 bg-card/60 rounded-lg border border-border w-fit" role="tablist">
           {[
             { id: 'quick', label: t('score_tab') },
             { id: 'detailed', label: t('detailed_tab') }
@@ -371,10 +401,8 @@ export default function Report() {
               aria-selected={tab === tb.id}
               tabIndex={tab === tb.id ? 0 : -1}
               onClick={() => setTab(tb.id)}
-              className={`-mb-px border-b-2 pb-2.5 pt-1 text-sm transition-colors ${
-                tab === tb.id
-                  ? 'border-foreground font-semibold text-foreground'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
+              className={`inline-flex min-h-11 items-center px-4 rounded-md text-sm font-medium transition-colors ${
+                tab === tb.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               {tb.label}
@@ -384,15 +412,21 @@ export default function Report() {
 
         {tab === 'quick' ? (
           <div className="space-y-3">
-            <h2 className="mb-3 text-sm font-semibold text-foreground">{t('breakdown')}</h2>
+            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground mb-1">
+              <Eye className="w-3.5 h-3.5" />
+              {t('breakdown')}
+            </div>
             {points.map((p, i) => (
               <PointCard key={i} point={p} mode={nerdMode} />
             ))}
           </div>
         ) : (
           <div className="space-y-6">
-            <div className="space-y-5 border-t border-border pt-5">
-              <h2 className="text-sm font-semibold text-foreground">{t('full_report')}</h2>
+            <div className="rounded-2xl border border-border bg-card/60 p-6 space-y-5">
+              <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground">
+                <Server className="w-3.5 h-3.5" />
+                {t('full_report')}
+              </div>
               <DetailList icon={BadgeCheck} title={t('green_flags')} items={d.greenFlags} />
               <DetailList icon={ShieldAlert} title={t('red_flags')} items={d.redFlags} />
               <DetailList icon={Eye} title={t('data_collected')} items={d.dataCollected} />
@@ -406,13 +440,13 @@ export default function Report() {
                   </div>
                   {(nerdMode === 'simple' || nerdMode === 'both') && d.simple_code_notes && (
                     <p className={cn('text-sm text-muted-foreground leading-relaxed', nerdMode === 'both' && 'mb-2')}>
-                      {nerdMode === 'both' && <span className="mr-2 font-mono text-xs text-muted-foreground">simple</span>}
+                      {nerdMode === 'both' && <span className="text-xs uppercase font-mono text-emerald-600 dark:text-emerald-400/70 mr-2">simple</span>}
                       {d.simple_code_notes}
                     </p>
                   )}
                   {(nerdMode === 'nerd' || nerdMode === 'both') && (
                     <p className="text-sm text-muted-foreground leading-relaxed">
-                      {nerdMode === 'both' && <span className="mr-2 font-mono text-xs text-muted-foreground">nerd</span>}
+                      {nerdMode === 'both' && <span className="text-xs uppercase font-mono text-indigo-600 dark:text-indigo-400/70 mr-2">nerd</span>}
                       {d.codeNotes}
                     </p>
                   )}
@@ -421,15 +455,21 @@ export default function Report() {
             </div>
 
             <div className="space-y-3">
-              <h2 className="text-sm font-semibold text-foreground">{t('all_findings')}</h2>
+              <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground">
+                <Eye className="w-3.5 h-3.5" />
+                {t('all_findings')}
+              </div>
               {points.map((p, i) => (
                 <PointCard key={i} point={p} mode={nerdMode} />
               ))}
             </div>
 
             {report.input_content && (
-              <div className="border-t border-border pt-5">
-                <h2 className="mb-3 text-sm font-semibold text-foreground">{t('original_input')}</h2>
+              <div className="rounded-2xl border border-border bg-background/60 p-5">
+                <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground mb-3">
+                  <FileText className="w-3.5 h-3.5" />
+                  {t('original_input')}
+                </div>
                 <pre className="text-xs text-muted-foreground font-mono whitespace-pre-wrap break-all max-h-60 overflow-auto">
                   {report.input_content}
                 </pre>

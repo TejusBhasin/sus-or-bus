@@ -6,8 +6,8 @@ export default function ScoreLedger({ findings, score, verdict, mode = 'nerd' })
   const { baseline, rows, final, gained, lost } = buildLedger(findings, score);
   return (
     <div className="space-y-3">
-      <h2 className="text-sm font-semibold text-foreground">How the score was calculated</h2>
-      <div className="border-y border-border py-3 font-mono text-sm">
+      <p className="text-xs font-mono uppercase tracking-[0.2em] text-muted-foreground">How the score was calculated</p>
+      <div className="rounded-2xl border border-border bg-card/60 p-5 font-mono text-sm">
         <div className="flex justify-between"><span className="text-muted-foreground">Baseline</span><span>{baseline}</span></div>
         <div className="flex justify-between text-emerald-600 dark:text-emerald-400"><span>Good findings ({rows.filter((r) => r.level === 'good').length})</span><span>+{gained}</span></div>
         <div className="flex justify-between text-red-600 dark:text-red-400"><span>Warnings & issues ({rows.filter((r) => r.level !== 'good').length})</span><span>-{lost}</span></div>

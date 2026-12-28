@@ -37,7 +37,7 @@ function TrustBlock({ trust }) {
   const mail = corr.mailRecords || {};
   return (
     <div className="mt-3 rounded-lg border border-border bg-card p-4">
-      <h3 className="text-xs font-semibold text-muted-foreground">
+      <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
         Certificate, registry and reviews
       </h3>
       <div className="mt-2 space-y-1.5">
@@ -121,12 +121,12 @@ export default function TechnicalDetails({ headers, chain, trust }) {
   if (headerEntries.length === 0 && hops.length <= 1 && !trust) return null;
   return (
     <section className="mt-8">
-      <h2 className="text-sm font-semibold text-muted-foreground border-b border-border pb-2 mb-3">
+      <h2 className="text-sm font-bold uppercase tracking-[0.2em] text-muted-foreground border-b border-border pb-2 mb-3">
         Technical appendix
       </h2>
       {headerEntries.length > 0 && (
         <div className="rounded-lg border border-border bg-card p-4">
-          <h3 className="text-xs font-semibold text-muted-foreground">Security response headers</h3>
+          <h3 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Security response headers</h3>
           <div className="mt-2 space-y-1.5">
             {headerEntries.map(([h, v]) => (
               <div key={h} className="text-xs">

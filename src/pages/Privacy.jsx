@@ -63,7 +63,7 @@ export default function Privacy() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground mb-3">
+        <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-[0.25em] text-muted-foreground mb-3">
           <ShieldCheck className="w-4 h-4" />
           legal
         </div>

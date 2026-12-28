@@ -27,7 +27,7 @@ export default function Settings() {
       <div className="max-w-2xl mx-auto px-5 py-8 pb-safe">
         <h1 className="text-3xl font-black tracking-tighter">Settings</h1>
 
-        <div className="mt-8 rounded-xl border border-border bg-card p-6">
+        <div className="mt-8 rounded-2xl border border-border bg-card/60 p-6">
           <p className="text-sm font-semibold text-foreground">Clear local data</p>
           <p className="mt-1 text-sm text-muted-foreground leading-relaxed">
             Removes your language, theme and explanation-mode preferences from this device.
@@ -39,7 +39,7 @@ export default function Settings() {
           ) : (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button variant="outline" className="mt-4 border-border text-foreground hover:bg-secondary">
+                <Button variant="outline" className="mt-4 bg-card/60 border-border text-foreground hover:bg-secondary">
                   <Trash2 className="w-4 h-4 mr-2" />
                   Clear local data
                 </Button>
@@ -60,7 +60,7 @@ export default function Settings() {
           )}
         </div>
 
-        <div className="mt-6 rounded-xl border border-border bg-card p-6">
+        <div className="mt-6 rounded-2xl border border-border bg-card/60 p-6">
           <p className="text-sm font-semibold text-foreground">Report history</p>
           <Link to="/history">
             <Button variant="outline" className="mt-4 border-border text-foreground hover:bg-secondary">

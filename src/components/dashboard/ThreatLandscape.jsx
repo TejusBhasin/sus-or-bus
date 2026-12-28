@@ -42,7 +42,7 @@ export default function ThreatLandscape({ stats, colors, mode, takeaway }) {
   ];
 
   return (
-    <div className="rounded-xl border border-border bg-background text-foreground p-5 sm:p-8 select-text print-exact">
+    <div className="rounded-2xl border border-border bg-background text-foreground p-5 sm:p-8 select-text print-exact">
       <div className="text-center">
         <h1 className="text-4xl sm:text-5xl font-black">
           <span className="text-red-500 dark:text-red-400">SUS</span> or{' '}
