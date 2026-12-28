@@ -104,9 +104,8 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-background text-foreground relative flex flex-col pt-safe">
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[700px] rounded-full bg-indigo-500/25 blur-[120px] dark:bg-indigo-600/15" />
-        <div className="absolute top-1/3 -right-40 w-[500px] h-[500px] rounded-full bg-emerald-500/20 blur-[120px] dark:bg-emerald-500/10" />
-        <div className="absolute bottom-0 left-1/4 w-[420px] h-[420px] rounded-full bg-purple-500/15 blur-[120px] dark:bg-purple-500/10" />
+        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[700px] h-[700px] rounded-full bg-indigo-600/10 blur-[120px]" />
+        <div className="absolute top-1/3 -right-40 w-[500px] h-[500px] rounded-full bg-emerald-500/5 blur-[120px]" />
       </div>
 
       <ScrollDownButton />
