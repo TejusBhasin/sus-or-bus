@@ -5,13 +5,11 @@ import { base44 } from '@/api/base44Client';
 import { setPendingReport, getAnalyzeError, clearAnalyzeError } from '@/lib/pendingReport';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Globe, Code2, FileText, FileUp, Mail, ShieldAlert, Sparkles, Settings, UserPlus, Scale, Image as ImageIcon, Lock } from 'lucide-react';
-import { getSession } from '@/lib/auth/session';
+import { Loader2, Globe, Code2, FileText, FileUp, Mail, ShieldAlert, Sparkles, Settings, UserPlus, Scale, Image as ImageIcon } from 'lucide-react';
 import LanguageSwitcher from '@/components/susbus/LanguageSwitcher';
 import ThemeToggle from '@/components/susbus/ThemeToggle';
 import PullToRefresh from '@/components/susbus/PullToRefresh';
 import DocumentUpload from '@/components/susbus/DocumentUpload';
-import AccountOnlyPanel from '@/components/susbus/AccountOnlyPanel';
 import Footer from '@/components/susbus/Footer';
 import HomeSections from '@/components/susbus/HomeSections';
 import OurStory from '@/components/susbus/OurStory';
@@ -21,20 +19,18 @@ import { detectInputType } from '@/lib/detectInputType';
 
 const inputTypes = [
   { id: 'url', labelKey: 'tab_url', icon: Globe, placeholderKey: 'ph_url' },
-  { id: 'html', labelKey: 'tab_html', icon: Code2, placeholderKey: 'ph_html', needsAccount: true },
-  { id: 'code', labelKey: 'tab_code', icon: Code2, placeholderKey: 'ph_code', needsAccount: true },
+  { id: 'html', labelKey: 'tab_html', icon: Code2, placeholderKey: 'ph_html' },
+  { id: 'code', labelKey: 'tab_code', icon: Code2, placeholderKey: 'ph_code' },
   { id: 'email', labelKey: 'tab_email', icon: Mail, placeholderKey: 'ph_email' },
   { id: 'text', labelKey: 'tab_text', icon: FileText, placeholderKey: 'ph_text' },
-  { id: 'terms', labelKey: 'tab_terms', icon: Scale, placeholderKey: 'ph_terms', needsAccount: true },
-  { id: 'document', labelKey: 'tab_doc', icon: FileUp, placeholderKey: 'ph_doc', needsAccount: true },
-  { id: 'image', labelKey: 'tab_image', icon: ImageIcon, placeholderKey: 'ph_image', needsAccount: true }
+  { id: 'terms', labelKey: 'tab_terms', icon: Scale, placeholderKey: 'ph_terms' },
+  { id: 'document', labelKey: 'tab_doc', icon: FileUp, placeholderKey: 'ph_doc' },
+  { id: 'image', labelKey: 'tab_image', icon: ImageIcon, placeholderKey: 'ph_image' }
 ];
 
 const DOC_ACCEPT = '.pdf,.txt,.md,.doc,.docx,.rtf,.html,.csv,.json';
 
-// The server keeps these five behind a signed-in account, so the page says so
-// before anything is typed, uploaded or sent.
-const needsAccount = (typeId) => !!inputTypes.find((type) => type.id === typeId)?.needsAccount;
+// Every kind of check is open to everyone: no account, no sign-in.
 
 // What was typed, kept for the moment a check is refused: coming back to the
 // home page must not mean retyping a long paste.
@@ -52,9 +48,6 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [docFile, setDocFile] = useState(null);
-  // The account the extension and this site share: without one, the five
-  // account-only kinds show a sign-in step instead of an input.
-  const [signedIn] = useState(() => !!getSession());
 
   useEffect(() => {
     // The URL and Text boxes are an explicit choice: a word like "free" must
@@ -63,10 +56,7 @@ export default function Home() {
     if (inputType === 'url' || inputType === 'text') return;
     if (inputType !== 'document' && inputType !== 'image' && content.trim().length > 6) {
       const detected = detectInputType(content);
-      // Never move a signed-out visitor into a kind that would only ask them to
-      // sign in: the paste stays where they put it.
-      if (detected === inputType || (needsAccount(detected) && !signedIn)) return;
-      setInputType(detected);
+      if (detected !== inputType) setInputType(detected);
     }
   }, [content]); // eslint-disable-line
 
@@ -90,9 +80,6 @@ export default function Home() {
 
   const handleAnalyze = async () => {
     if (loading) return;
-    // Nothing is uploaded or sent for an account-only kind while signed out:
-    // the visitor is asked to sign in first, here rather than after a refusal.
-    if (needsAccount(inputType) && !signedIn) return;
     setError('');
     // Kept before the request leaves, so a refused check comes back with the
     // paste still in the box.
@@ -136,9 +123,6 @@ export default function Home() {
   };
 
   const activeType = inputTypes.find((type) => type.id === inputType);
-  // Signed out on one of the account-only kinds: the sign-in step replaces the
-  // input, so a file is never uploaded before the refusal.
-  const gated = !!activeType?.needsAccount && !signedIn;
 
   return (
     <div className="min-h-screen bg-background text-foreground relative flex flex-col pt-safe">
@@ -199,7 +183,6 @@ export default function Home() {
                 <button
                   key={type.id}
                   onClick={() => setInputType(type.id)}
-                  title={type.needsAccount && !signedIn ? 'Needs a Sus or Bus account' : undefined}
                   className={`inline-flex items-center gap-1.5 rounded-lg min-h-11 px-3 text-xs font-medium transition-colors ${
                     active
                       ? 'bg-primary text-primary-foreground'
@@ -208,17 +191,12 @@ export default function Home() {
                 >
                   <Icon className="w-3.5 h-3.5" />
                   {t(type.labelKey)}
-                  {type.needsAccount && !signedIn && (
-                    <Lock className={`w-3 h-3 ${active ? 'opacity-70' : 'opacity-50'}`} aria-hidden="true" />
-                  )}
                 </button>
               );
             })}
           </div>
 
-          {gated ? (
-            <AccountOnlyPanel label={t(activeType.labelKey)} />
-          ) : inputType === 'document' || inputType === 'image' ? (
+          {inputType === 'document' || inputType === 'image' ? (
             <DocumentUpload
               file={docFile}
               onSelect={setDocFile}
@@ -264,28 +242,24 @@ export default function Home() {
 
           {error && <p className="mt-3 text-sm text-red-500 dark:text-red-400">{error}</p>}
 
-          {!gated && (
-            <>
-              <Button
-                onClick={handleAnalyze}
-                disabled={loading || (inputType === 'document' || inputType === 'image' ? !docFile : !content.trim())}
-                className="mt-4 w-full h-12 text-base font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    {t('analyzing')}
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4 mr-2" />
-                    {t('run_check')}
-                  </>
-                )}
-              </Button>
-              <p className="mt-2 text-center text-xs text-muted-foreground font-mono">{t('shortcut')}</p>
-            </>
-          )}
+          <Button
+            onClick={handleAnalyze}
+            disabled={loading || (inputType === 'document' || inputType === 'image' ? !docFile : !content.trim())}
+            className="mt-4 w-full h-12 text-base font-semibold bg-primary text-primary-foreground hover:bg-primary/90"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                {t('analyzing')}
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-4 h-4 mr-2" />
+                {t('run_check')}
+              </>
+            )}
+          </Button>
+          <p className="mt-2 text-center text-xs text-muted-foreground font-mono">{t('shortcut')}</p>
         </div>
 
         <OurStory />

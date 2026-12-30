@@ -6,7 +6,7 @@ import { blockAutomation } from '../../shared/aiGuard.ts';
 import { requireHuman } from '../../shared/humanGate.ts';
 import { normalizeUrl, safeFetch } from '../../shared/urlSafety.ts';
 import { resolveAndValidate } from '../../shared/scan/dns.ts';
-import { looksBinary, transcribeUploadedFile } from '../../shared/fileText.ts';
+import { looksBinary } from '../../shared/fileText.ts';
 import { safeRunFullScan, incompleteFinding } from '../../shared/scan/guard.ts';
 import { gatherTrustSignals, trustFindings } from '../../shared/scan/trust.ts';
 import { corroborateMessage, messageCorroborationFindings } from '../../shared/scan/corroborate.ts';
@@ -89,7 +89,8 @@ function blockedSummaries(scan) {
 }
 
 const VALID_INPUT_TYPES = ['url', 'html', 'code', 'email', 'text', 'terms', 'document', 'image'];
-// What a caller who is not signed in may check.
+// What a developer key may check. A visitor needs no account for any kind: the
+// scan is metered per network per hour, and nothing is metered per person.
 const PUBLIC_INPUT_TYPES = ['url', 'text', 'email'];
 const TEXTUAL_CONTENT_RE = /text\/|json|csv|markdown|xml/i;
 
@@ -140,17 +141,11 @@ export default async function(req) {
     }
 
     const inputType = body.inputType;
-    // Without a signed-in session only the three public kinds are reachable:
-    // HTML, source code, policy documents and image uploads stay in the app.
-    // A developer key is held to the same public set the docs promise.
-    if (access.mode !== 'app' && !PUBLIC_INPUT_TYPES.includes(inputType)) {
+    // A visitor and the app itself reach every kind. A developer key is held to
+    // the public set the docs promise.
+    if (access.mode === 'yeskey' && !PUBLIC_INPUT_TYPES.includes(inputType)) {
       return Response.json(
-        {
-          error:
-            access.mode === 'yeskey'
-              ? 'The public API checks websites, text and emails only.'
-              : 'Sign in to check HTML, source code, policy documents or images.'
-        },
+        { error: 'The public API checks websites, text and emails only.' },
         { status: 403 }
       );
     }
@@ -588,32 +583,19 @@ export default async function(req) {
         details.codeNotes = `Read as plain text (${docFetch.contentType || 'no content type'}); ${docFetch.text.length} characters checked.`;
         details.simple_code_notes = 'The file was plain text, so it was read directly and checked with the usual rules.';
       } else {
-        // PDF, Word, image or screenshot: recover the readable text first, then
-        // run the same deterministic checks on what was recovered. The
-        // extraction step reads the file; it never decides the verdict.
-        const extracted = await transcribeUploadedFile(base44, fileUrl, fileName);
-        if (extracted.length < 5) {
-          findings.push({
-            title: 'No readable text found in the file',
-            severity: 'warning',
-            category: 'content',
-            description: `The file (${docFetch.contentType || 'binary'}) was opened and transcribed, but no readable text came out of it, so there was nothing for the checks to examine.`,
-            simple_description: 'The scan opened your file but found no text in it, so there was nothing to check.'
-          });
-          details.codeNotes = 'The file was transcribed but contained no readable text.';
-          details.simple_code_notes = 'The scan opened your file but found no text to check.';
-        } else {
-          findings.push(...analyzeTextContent(extracted, 'email'));
-          findings.push({
-            title: 'File contents read and checked',
-            severity: 'good',
-            category: 'content',
-            description: `The ${isImage ? 'image' : 'file'} was transcribed (${extracted.length} characters of readable text) and that text was run through the same scam, link and payment checks as a paste.`,
-            simple_description: 'The scan read the text out of your file and checked it like any other message.'
-          });
-          details.codeNotes = `Transcribed ${extracted.length} characters from the uploaded ${isImage ? 'image' : 'file'} (${docFetch.contentType || 'unknown type'}); the recovered text was checked with the standard rules.`;
-          details.simple_code_notes = 'The scan read the text out of your file, then checked that text with the usual rules.';
-        }
+        // A PDF, Word file or image keeps its text in a binary format, which
+        // needs a separate extraction step. This scanner sends nothing to an AI
+        // model, so the honest answer is that the contents could not be read:
+        // nothing inside the file is checked, and no verdict is claimed for it.
+        findings.push({
+          title: 'This file\'s contents could not be read',
+          severity: 'warning',
+          category: 'content',
+          description: `The file (${docFetch.contentType || 'binary'}) is a binary format, so its text cannot be read without a text-extraction step, and this scanner does not send files to an AI model. Nothing inside the file was examined.`,
+          simple_description: 'The scan cannot read this kind of file, so nothing inside it was checked. Plain-text files like TXT, MD, CSV, JSON and HTML are read and checked normally.'
+        });
+        details.codeNotes = 'Binary file: no text extraction is performed, so no content was checked.';
+        details.simple_code_notes = 'This kind of file cannot be read here, so nothing inside it was checked.';
       }
     } else {
       // 'text' and 'email'

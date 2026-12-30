@@ -188,9 +188,9 @@ export default function DeveloperDocs() {
             </li>
             <li>
               <span className="text-foreground">The app itself does not need a key.</span> A signed-in visitor's
-              session, or the browser extension's own account, is enough. A visitor who is not signed in can still
-              check a website, pasted text or an email, metered per network at 60 checks an hour; anything else,
-              including a plain curl, must send a yeskey.
+              session, or the browser extension's own account, is enough. A visitor who is not signed in can run
+              any check the app offers, metered per network at 60 checks an hour; a script calling this API, including
+              a plain curl, must send a yeskey.
             </li>
             <li>
               <span className="text-foreground">Types.</span> The public API checks websites (

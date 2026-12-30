@@ -69,9 +69,8 @@ export default function HomeSections() {
           Sus or Bus is a free web-safety analyzer. Paste in a link, an email, code, a document, or any text, and it looks for
           scams, phishing, trackers, and other sketchy behavior — then gives you one honest verdict:{' '}
           <span className="font-semibold text-emerald-500 dark:text-emerald-400">BUS</span> (looks legit) or{' '}
-          <span className="font-semibold text-red-500 dark:text-red-400">SUS</span> (proceed with caution). URL, email and
-          text checks need no account; HTML, code, policy text and file uploads take a free sign-in. Every report works in
-          plain language — with a nerd mode for the technical version of every finding.
+          <span className="font-semibold text-red-500 dark:text-red-400">SUS</span> (proceed with caution). No account needed,
+          and every report works in plain language — with a nerd mode for the technical version of every finding.
         </p>
       </section>
 
