@@ -44,13 +44,13 @@ export default function Enterprise() {
             Until that agreement exists, use by your organization is not permitted.
           </p>
           <a
-            href="mailto:TejusBhasin17@gmail.com?subject=Sus%20or%20Bus%20enterprise%20agreement"
+            href="mailto:enterprise@susorbus.com?subject=Sus%20or%20Bus%20enterprise%20agreement"
             className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-6 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             <Mail className="h-4 w-4" />
             Email about an agreement
           </a>
-          <p className="mt-3 font-mono text-xs text-muted-foreground">TejusBhasin17@gmail.com</p>
+          <p className="mt-3 font-mono text-xs text-muted-foreground">enterprise@susorbus.com</p>
         </div>
 
         <Section icon={Users} title="who can use it free">

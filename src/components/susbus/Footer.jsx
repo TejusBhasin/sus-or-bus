@@ -47,8 +47,8 @@ export default function Footer() {
           >
             App Store
           </a>
-          <a href="mailto:TejusBhasin17@gmail.com" className="font-mono whitespace-nowrap hover:text-foreground transition-colors">
-            TejusBhasin17@gmail.com
+          <a href="mailto:support@susorbus.com" className="font-mono whitespace-nowrap hover:text-foreground transition-colors">
+            support@susorbus.com
           </a>
         </nav>
       </div>

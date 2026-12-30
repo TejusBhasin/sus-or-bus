@@ -30,7 +30,7 @@ const sections = [
   },
   {
     h: '6. Organizations and Commercial Use',
-    p: 'Sus or Bus is free for individuals, for non-profit organizations, and for United States government: federal, state, local, tribal, and territorial agencies, their political subdivisions such as counties, cities, towns, school districts, and authorities, and the affiliates and contractors acting on their behalf. Any other organization, meaning any company, contractor, or team that is not one of those, may not use the Service, the browser extension, or the public API until it has contacted us at TejusBhasin17@gmail.com and reached a written agreement with us. Use by such an organization without an agreement is a breach of these Terms, and access may be suspended without notice.'
+    p: 'Sus or Bus is free for individuals, for non-profit organizations, and for United States government: federal, state, local, tribal, and territorial agencies, their political subdivisions such as counties, cities, towns, school districts, and authorities, and the affiliates and contractors acting on their behalf. Any other organization, meaning any company, contractor, or team that is not one of those, may not use the Service, the browser extension, or the public API until it has contacted us at enterprise@susorbus.com and reached a written agreement with us. Use by such an organization without an agreement is a breach of these Terms, and access may be suspended without notice.'
   },
   {
     h: '7. User Content',

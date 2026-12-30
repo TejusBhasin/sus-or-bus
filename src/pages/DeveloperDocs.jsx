@@ -230,6 +230,14 @@ export default function DeveloperDocs() {
           <FunctionList />
         </Section>
 
+        <p className="mt-10 text-xs leading-relaxed text-muted-foreground">
+          Questions about a key or an error? Email{' '}
+          <a href="mailto:support@susorbus.com" className="font-mono underline hover:text-foreground">
+            support@susorbus.com
+          </a>
+          .
+        </p>
+
         <Footer />
       </div>
     </div>

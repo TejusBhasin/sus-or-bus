@@ -71,8 +71,8 @@ export default function AiPolicy() {
       <Section title="Contact">
         <p>
           Questions about this policy, or a legitimate use that the automated checks are blocking? Email{' '}
-          <a href="mailto:TejusBhasin17@gmail.com" className="underline hover:text-foreground">
-            TejusBhasin17@gmail.com
+          <a href="mailto:support@susorbus.com" className="underline hover:text-foreground">
+            support@susorbus.com
           </a>
           .
         </p>
