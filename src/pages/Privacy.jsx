@@ -18,7 +18,7 @@ const sections = [
   },
   {
     h: '3. Data Processing',
-    p: 'Submitted content is sent to a language model for analysis. The model may retain data according to its own policies. Avoid submitting sensitive personal information such as passwords, full credit card numbers, or government IDs.'
+    p: 'Verdicts come from fixed rules, not from a model: the checks are deterministic and the score, findings and wording are produced by that rule engine. Two steps do send content to an AI model. A PDF, Word file or image is sent to a model to read its text, and the recovered text then runs through the same fixed rules as a paste. When a check finds a site suspicious, the safer-alternatives lookup sends that site\'s address and a few short notes from the report to a model to suggest replacements. Links, pasted text, email, code and policy text are never sent to a model. Avoid submitting sensitive personal information such as passwords, full credit card numbers, or government IDs.'
   },
   {
     h: '4. Data Retention',
@@ -30,7 +30,7 @@ const sections = [
   },
   {
     h: '6. Third-Party Services',
-    p: 'The Service uses third-party providers for website fetching and hosting. No AI provider receives your content: the analysis is a fixed rule engine. These providers have their own privacy policies that govern how they handle data.'
+    p: 'The Service uses third-party providers for website fetching, hosting, file transcription and the safer-alternatives lookup. Only those last two involve an AI provider: a PDF, Word file or image is sent to be read as text, and the alternatives lookup sends the flagged site\'s address and a few short notes from the report. Verdicts themselves are produced by a fixed rule engine, never by a model. These providers have their own privacy policies that govern how they handle data.'
   },
   {
     h: '7. Your Rights',
@@ -68,7 +68,7 @@ export default function Privacy() {
           legal
         </div>
         <h1 className="text-4xl font-black tracking-tighter">{t('privacy_title')}</h1>
-        <p className="mt-2 text-sm text-muted-foreground font-mono">{t('last_updated')}: September 4, 2026</p>
+        <p className="mt-2 text-sm text-muted-foreground font-mono">{t('last_updated')}: December 30, 2026</p>
 
         <div className="mt-10 space-y-8">
           {sections.map((s, i) => (

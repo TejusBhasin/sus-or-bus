@@ -4,8 +4,8 @@ export const faqCategories = [
     title: 'General',
     items: [
       { q: 'What is Sus or Bus?', a: 'Sus or Bus is a web-safety analyzer. Paste a link, HTML, code, an email, or any text and it checks the content for threats, scams, and red flags, then gives you an instant verdict: "bus" (looks legit) or "sus" (proceed with caution).' },
-      { q: 'Is Sus or Bus free to use?', a: 'Yes. Every check — URL, email, code, or text — is completely free with no paywalls or usage limits.' },
-      { q: 'Do I need to create an account?', a: 'No. Sus or Bus is fully anonymous: no sign-up, no login, no personal information required.' },
+      { q: 'Is Sus or Bus free to use?', a: 'Yes. Every check is free, with no paywalls. URL, email and text checks need no account at all; HTML, code, policy documents and file uploads need a free account.' },
+      { q: 'Do I need to create an account?', a: 'Not for URL, email or text checks — those need no account and no sign-in. HTML, code, policy documents and uploads (documents or images) need a free account first, and the tab shows a sign-in step before anything is uploaded.' },
       { q: 'What does "sus" mean?', a: '"Sus" is slang for suspicious. A sus verdict means the analysis found warning signs — treat the content with caution.' },
       { q: 'What does "bus" or "bussin" mean?', a: '"Bussin" is slang for excellent. A bus verdict means the content checked out — it looks safe and legitimate.' },
       { q: 'How accurate is the analysis?', a: 'Every check runs a fixed, rule-based engine: address and domain checks, response headers, page structure and scripts, policy text, and a catalog of known scam phrasing. PDFs and images are transcribed first, then the same rules run on the recovered text. It is strong on the patterns it covers, but it is advisory — no scanner can guarantee 100% accuracy, and no rule engine can judge intent.' },
@@ -21,7 +21,7 @@ export const faqCategories = [
     id: 'inputs',
     title: 'Supported inputs',
     items: [
-      { q: 'What types of content can I analyze?', a: 'Eight kinds: a website URL, raw HTML, source code (any language), an email (including headers), plain text like chat messages, a terms or privacy policy, an uploaded document, and an image or screenshot.' },
+      { q: 'What types of content can I analyze?', a: 'Eight kinds: a website URL, raw HTML, source code (any language), an email (including headers), plain text like chat messages, a terms or privacy policy, an uploaded document, and an image or screenshot. URL, email and text need no account; the other five need a free one.' },
       { q: 'Can I paste more than one link at a time?', a: 'Currently one item per check. If you have several links, run each one as its own check — it only takes a few seconds.' },
       { q: 'Is there a size limit on pastes?', a: 'Very large pastes may be trimmed for analysis. For best results, paste the most relevant part of the content.' },
       { q: 'Can it analyze files or documents?', a: 'Yes — switch to the Document tab and upload the file. Plain-text files are read directly, and PDFs, Word files and images are transcribed first so their text can be checked too.' },
@@ -136,7 +136,7 @@ export const faqCategories = [
       { q: 'Is my content stored?', a: 'The content you submit is saved together with its report — that is what makes reports revisitable and shareable via links.' },
       { q: 'Do you sell my data?', a: 'No. Sus or Bus does not sell data, run ads, or share your content with third parties for marketing.' },
       { q: 'Do you use cookies?', a: 'Only local storage on your device for preferences like language, theme, and Nerd Mode — no tracking cookies.' },
-      { q: 'Is it really anonymous?', a: 'Yes. No account, no login, no name or email required at any point.' },
+      { q: 'Is it really anonymous?', a: 'For URL, email and text checks, yes: no name, no email, no account. HTML, code, policy documents and uploads need a free account, which stores only your email address.' },
       { q: 'What should I never paste into the analyzer?', a: 'Passwords, API keys, real secrets, and full financial or identity details. You never need them for an accurate safety check.' },
       { q: 'How is my data protected?', a: 'Data is handled under the protections described in the Privacy Policy, with platform-level security controls.' },
       { q: 'Can I use Sus or Bus under GDPR?', a: 'Yes. The Privacy Policy explains your rights and how data is processed.' },
@@ -173,7 +173,7 @@ export const faqCategories = [
       { q: 'Could submitting a suspicious URL harm my device?', a: 'No. The page is fetched and analyzed on the server — your device never loads the page you are checking.' },
       { q: 'What if a site blocks the analyzer?', a: 'Occasionally a site answers with a bot challenge instead of the page (Cloudflare and similar). The report says so, and the verdict then rests only on the address and the response headers — never on page content it could not read.' },
       { q: 'Why do results differ from other scanners?', a: 'Different tools use different heuristics, databases, and check timing. A second opinion is useful — treat any "sus" from any reputable scanner as a reason for caution.' },
-      { q: 'Is my content sent to AI models?', a: 'Only to read a file, never to judge it. Links, pasted text, email, code and policies never touch a model. A PDF, Word file or image goes through one transcription step that turns the file into text, and the score, findings and wording are then produced by the fixed rule engine. Your content is still saved with its report, so keep secrets and personal data out of it.' },
+      { q: 'Is my content sent to AI models?', a: 'Two steps use a model, and neither one judges. A PDF, Word file or image is sent to a model to read its text, and that recovered text is then checked by the fixed rules. When a check comes back sus, the safer-alternatives lookup sends the flagged site\'s address and a few short notes from the report to a model to suggest replacements. Links, pasted text, email, code and policy text never touch a model, and the score, findings and wording always come from fixed rules. Your content is still saved with its report, so keep secrets and personal data out of it.' },
       { q: 'What can it not check?', a: 'Pages behind a login, pages that block automated requests, and anything that requires running code — no macro, script or download is ever executed. A file with no readable text (a photo with no writing in it) is reported as such. When a check cannot run, the report says so instead of guessing.' },
       { q: 'Can scammers game the results?', a: 'A determined attacker can sometimes evade automated checks. The verdict is strong evidence, not proof — always combine it with common sense.' },
       { q: 'What if I disagree with a verdict?', a: 'Read the individual findings — they show exactly what was flagged. You make the final call; Sus or Bus gives you the evidence.' }

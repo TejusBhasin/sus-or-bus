@@ -3,6 +3,7 @@ import { isEmail, isBlockedEmail, makeSalt, makeToken, hashPassword, issueRecove
 import { consume, ipOf } from '../../shared/rateLimit.ts';
 import { blockAutomation, readBody, honeypotTripped } from '../../shared/aiGuard.ts';
 import { requireHuman } from '../../shared/humanGate.ts';
+import { provenPlatformEmail } from '../../shared/platformIdentity.ts';
 
 // Registration needs no proof of anything, so it is metered per network: a
 // person signs up once, and an account farm is what a burst looks like.
@@ -42,16 +43,39 @@ export default async function(req) {
     const human = await requireHuman(base44, req, body, 'signup');
     if (human) return human;
 
+    // The platform's own record of a verified address is the only proof that
+    // whoever is asking controls this email. It is read server-side from the
+    // session the caller carries, and it only counts when it names this same
+    // address. A made-up email in the body proves nothing.
+    const provenEmail = await provenPlatformEmail(req, body.platformToken);
+    const emailProven = !!provenEmail && provenEmail === email;
+
     const existing = await findAccountByEmail(base44, email);
 
-    // An account that already exists is never touched from here. Registration
-    // proves nothing about who is asking: writing a password onto an existing
-    // account and handing back its token let anyone who typed a victim's email
-    // take that account over. Setting a password on an account created by a
-    // provider sign-in happens on the account page, with that account's own
-    // session token (setAccountPassword), never from a bare email.
+    // An account that already exists is never touched from here on the strength
+    // of an email alone. Registration proves nothing about who is asking:
+    // writing a password onto an existing account and handing back its token
+    // let anyone who typed a victim's email take that account over. Setting a
+    // password on an account created by a provider sign-in happens on the
+    // account page, with that account's own session token (setAccountPassword),
+    // never from a bare email. An address the platform itself has verified is
+    // the one exception: the account this email already owns is marked verified
+    // and handed back, so an account made before this check still gets in.
     if (existing) {
-      return Response.json({ error: 'An account with this email already exists — sign in instead' }, { status: 409 });
+      if (!emailProven) {
+        return Response.json({ error: 'An account with this email already exists — sign in instead' }, { status: 409 });
+      }
+      if (existing.verified !== true) {
+        await base44.asServiceRole.entities.ExtensionAccount.update(existing.id, { verified: true });
+      }
+      return Response.json({
+        token: existing.token,
+        email: existing.email,
+        whitelist: existing.whitelist || [],
+        blacklist: existing.blacklist || [],
+        verified: true,
+        mustSetPassword: existing.has_password === false
+      });
     }
 
     const salt = makeSalt();
@@ -64,11 +88,13 @@ export default async function(req) {
       whitelist: [],
       blacklist: [],
       has_password: true,
-      // Nothing here proves the address belongs to whoever typed it, so the
-      // account starts unverified: its token signs it in and syncs its lists,
-      // but scanning is metered like a visitor until a provider sign-in (which
-      // the platform has verified) is connected to it.
-      verified: false
+      // The typed email proves nothing on its own, so the account is verified
+      // only when the platform itself confirmed this same address: a sign-up
+      // that has just entered its 6-digit code carries a session for a
+      // verified address, and that is what `emailProven` reads. Without it the
+      // account still signs in and syncs its lists, but scanning stays metered
+      // like a visitor until the platform proves the address.
+      verified: emailProven
     });
 
     // Every account also gets a single-use recovery code (stored unencrypted
@@ -76,7 +102,7 @@ export default async function(req) {
     // lost account.
     const recoveryCode = await issueRecoveryCode(base44, email);
 
-    return Response.json({ token, email, whitelist: [], blacklist: [], recoveryCode });
+    return Response.json({ token, email, whitelist: [], blacklist: [], verified: emailProven, recoveryCode });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

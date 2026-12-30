@@ -10,6 +10,7 @@ import {
 } from '../../shared/accountAuth.ts';
 import { consume, ipOf } from '../../shared/rateLimit.ts';
 import { blockAutomation, readBody } from '../../shared/aiGuard.ts';
+import { provenPlatformEmail } from '../../shared/platformIdentity.ts';
 
 // Sign-in.
 //
@@ -85,6 +86,17 @@ export default async function (req) {
         await base44.asServiceRole.entities.ExtensionAccount.update(account.id, {
           password_hash: await hashPassword(password, account.password_salt)
         }).catch(() => {});
+      }
+    }
+
+    // A password proves the account, not the address. When the platform itself
+    // reports this same address as verified, the account becomes verified too:
+    // accounts made before that check existed get the same path. The email is
+    // read from the platform's session, never from what the browser claims.
+    if (account.verified !== true) {
+      const provenEmail = await provenPlatformEmail(req, body.platformToken);
+      if (provenEmail && provenEmail === email) {
+        await base44.asServiceRole.entities.ExtensionAccount.update(account.id, { verified: true }).catch(() => {});
       }
     }
 
