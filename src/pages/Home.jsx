@@ -19,7 +19,8 @@ import { detectInputType } from '@/lib/detectInputType';
 
 const inputTypes = [
   { id: 'url', labelKey: 'tab_url', icon: Globe, placeholderKey: 'ph_url' },
-  { id: 'html', labelKey: 'tab_html', icon: Code2, placeholderKey: 'ph_html' },
+  // One Code tab for both: pasted markup is checked as HTML, everything else as
+  // source code, so the two never needed separate tabs.
   { id: 'code', labelKey: 'tab_code', icon: Code2, placeholderKey: 'ph_code' },
   { id: 'email', labelKey: 'tab_email', icon: Mail, placeholderKey: 'ph_email' },
   { id: 'text', labelKey: 'tab_text', icon: FileText, placeholderKey: 'ph_text' },
@@ -29,6 +30,15 @@ const inputTypes = [
 ];
 
 const DOC_ACCEPT = '.pdf,.txt,.md,.doc,.docx,.rtf,.html,.csv,.json';
+
+// The Code tab takes both. Markup is sent as HTML so its structure, trackers
+// and forms are read; anything else is sent as source code.
+const looksLikeHtml = (text) => {
+  const value = String(text || '');
+  if (/<!doctype\s+html|<html[\s>]|<head[\s>]|<body[\s>]/i.test(value)) return true;
+  const tags = value.match(/<\/?(div|span|script|form|input|a|meta|link|table|style|p|section)\b[^>]*>/gi) || [];
+  return tags.length >= 4;
+};
 
 // Every kind of check is open to everyone: no account, no sign-in.
 
@@ -43,7 +53,9 @@ export default function Home() {
   const [content, setContent] = useState(() => new URLSearchParams(window.location.search).get('content') || '');
   const [inputType, setInputType] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('type');
-    return inputTypes.some((type) => type.id === requested) ? requested : 'url';
+    // An older link can still ask for the HTML tab, which is now the Code tab.
+    const wanted = requested === 'html' ? 'code' : requested;
+    return inputTypes.some((type) => type.id === wanted) ? wanted : 'url';
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -55,7 +67,8 @@ export default function Home() {
     // the specialist tabs, where a paste usually reveals what it really is.
     if (inputType === 'url' || inputType === 'text') return;
     if (inputType !== 'document' && inputType !== 'image' && content.trim().length > 6) {
-      const detected = detectInputType(content);
+      const found = detectInputType(content);
+      const detected = found === 'html' ? 'code' : found;
       if (detected !== inputType) setInputType(detected);
     }
   }, [content]); // eslint-disable-line
@@ -71,7 +84,8 @@ export default function Home() {
       const saved = JSON.parse(sessionStorage.getItem(LAST_INPUT_KEY) || 'null');
       if (saved && typeof saved.content === 'string' && saved.content) {
         setContent(saved.content);
-        if (inputTypes.some((type) => type.id === saved.inputType)) setInputType(saved.inputType);
+        const restored = saved.inputType === 'html' ? 'code' : saved.inputType;
+        if (inputTypes.some((type) => type.id === restored)) setInputType(restored);
       }
     } catch {
       /* nothing saved: nothing to restore */
@@ -113,7 +127,8 @@ export default function Home() {
     }
     if (!content.trim()) return;
     setLoading(true);
-    const promise = analyzeContent({ inputType, content }).then((res) => {
+    const sentType = inputType === 'code' && looksLikeHtml(content) ? 'html' : inputType;
+    const promise = analyzeContent({ inputType: sentType, content }).then((res) => {
       if (res.data?.error) throw new Error(res.data.error);
       return res;
     });

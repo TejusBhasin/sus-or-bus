@@ -21,7 +21,7 @@ export const faqCategories = [
     id: 'inputs',
     title: 'Supported inputs',
     items: [
-      { q: 'What types of content can I analyze?', a: 'Eight kinds: a website URL, raw HTML, source code (any language), an email (including headers), plain text like chat messages, a terms or privacy policy, an uploaded document, and an image or screenshot.' },
+      { q: 'What types of content can I analyze?', a: 'Seven kinds: a website URL, source code or raw HTML (the Code tab takes both), an email (including headers), plain text like chat messages, a terms or privacy policy, an uploaded document, and an image or screenshot.' },
       { q: 'Can I paste more than one link at a time?', a: 'Currently one item per check. If you have several links, run each one as its own check — it only takes a few seconds.' },
       { q: 'Is there a size limit on pastes?', a: 'Very large pastes may be trimmed for analysis. For best results, paste the most relevant part of the content.' },
       { q: 'Can it analyze files or documents?', a: 'Partly. Plain-text files (TXT, Markdown, CSV, JSON, HTML, XML, RTF) are read directly and checked. PDFs, Word files and images are binary formats that need a text-extraction step, and nothing here is sent to an AI model, so their contents are not checked and the report says so.' },
